@@ -1,0 +1,8 @@
+KelmaConnect
+Copyright 2026 Kelma Tech LLC
+
+This product is licensed under the Apache License, Version 2.0.
+
+KelmaConnect answers the HTTP API of Anki-Connect so that tools written for Anki-Connect work with Kelma Review.
+It is written from Anki-Connect's published API documentation and contains no Anki-Connect or Anki code.
+"Anki" is a trademark of Ankitects Pty Ltd; KelmaConnect is not affiliated with Anki or Anki-Connect.
