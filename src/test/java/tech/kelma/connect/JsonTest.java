@@ -13,7 +13,8 @@ class JsonTest {
     @Test
     void readsWhatClientsSend() throws Exception {
         Object parsed = Json.parse(" {\"action\": \"version\", \"version\": 6, \"id\": 1700000000000, \"x\": 1.5,"
-                + " \"big\": 123456789012345678901234567890, \"ok\": true, \"none\": null, \"list\": [1, \"a\\u00e9\\n\"]} ");
+                + " \"big\": 123456789012345678901234567890, \"ok\": true, \"none\": null,"
+                + " \"list\": [1, \"a\\u00e9\\n\"]} ");
         Map<?, ?> map = (Map<?, ?>) parsed;
         assertEquals("version", map.get("action"));
         assertEquals(6L, map.get("version"));
