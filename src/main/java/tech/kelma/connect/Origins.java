@@ -24,7 +24,8 @@ final class Origins {
     }
 
     synchronized boolean allows(String origin) {
-        return origin == null || settings.webCorsOriginList.contains("*") || settings.webCorsOriginList.contains(origin);
+        List<String> allowed = settings.webCorsOriginList;
+        return origin == null || allowed.contains("*") || allowed.contains(origin);
     }
 
     /** requestPermission from origin: granted when allowed; otherwise denied, and remembered unless ignored. */

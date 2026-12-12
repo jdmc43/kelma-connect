@@ -14,9 +14,11 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
 The actions that read or change your cards (decks, notes, cards, note types, media) need Kelma Review to give plugins
 access to the collection, which is the next step. Until then they answer `unsupported action`.
 
-**1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1, as their guides
-describe them. [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) tracks each one, starting with the actions asbplayer
-uses.
+**1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma
+Review (107 actions and 87 methods), as Anki-Connect's guides describe them. Those that only make sense inside Anki
+are dropped: ease factors (Kelma schedules with FSRS only), Anki's raw card columns, Check Database, the media folder,
+field fonts, unused tags, empty cards, the HTML statistics report, reloading the collection, and changing a note's
+type. [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) tracks each one, starting with the actions asbplayer uses.
 
 ## Install
 

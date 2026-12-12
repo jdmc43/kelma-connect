@@ -1,12 +1,17 @@
 # Compatibility
 
-KelmaConnect 1.0 answers every action of Anki-Connect's legacy API and every method of its API v1, as their
-guides describe them ([legacy](https://github.com/FooSoft/anki-connect/blob/master/API_LEGACY.md),
+KelmaConnect 1.0 answers every action of Anki-Connect's legacy API and every method of its API v1 that applies
+to Kelma Review (107 of 122 legacy actions and 87 of 96 v1 methods), as Anki-Connect's guides describe them
+([legacy](https://github.com/FooSoft/anki-connect/blob/master/API_LEGACY.md),
 [v1](https://github.com/FooSoft/anki-connect/blob/master/API_V1.md)). This page tracks the way there.
 
+**Dropped** actions and methods are those that only make sense inside Anki. They answer as Anki-Connect does for
+a name it doesn't know (`unsupported action`, or JSON-RPC's unknown method), and `apiReflect` and `api.describe`
+don't list them. Where an action that stays carries Anki-only fields, such as ease in card information or Anki's
+deck-option settings, the reply leaves those fields out.
+
 Most actions read or change the collection. Kelma Review's plugin API doesn't give plugins the collection yet;
-until it does, those actions answer `unsupported action`, as Anki-Connect does for an action it doesn't know, and
-`apiReflect` lists only what works.
+until it does, those actions answer `unsupported action` too.
 
 **Used by asbplayer** marks the actions asbplayer calls, so they come first.
 
@@ -30,9 +35,9 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 
 | Group | Action | Status | Used by asbplayer |
 |---|---|---|---|
-| Card | `getEaseFactors` | Needs the collection |  |
-| Card | `setEaseFactors` | Needs the collection |  |
-| Card | `setSpecificValueOfCard` | Needs the collection |  |
+| Card | `getEaseFactors` | Dropped: Kelma schedules with FSRS only and has no ease |  |
+| Card | `setEaseFactors` | Dropped: Kelma schedules with FSRS only and has no ease |  |
+| Card | `setSpecificValueOfCard` | Dropped: writes Anki's raw card columns, which Kelma doesn't have |  |
 | Card | `suspend` | Needs the collection |  |
 | Card | `unsuspend` | Needs the collection |  |
 | Card | `suspended` | Needs the collection |  |
@@ -77,14 +82,14 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 | Graphical | `guiDeckReview` | Needs the collection |  |
 | Graphical | `guiImportFile` | Needs the collection |  |
 | Graphical | `guiExitAnki` | Needs the collection |  |
-| Graphical | `guiCheckDatabase` | Needs the collection |  |
+| Graphical | `guiCheckDatabase` | Dropped: Kelma has no Check Database |  |
 | Graphical | `guiPlayAudio` | Needs the collection |  |
 | Graphical | `guiSelectNote` | Needs the collection |  |
 | Graphical | `guiReviewActive` | Needs the collection |  |
 | Media | `storeMediaFile` | Needs the collection | Yes |
 | Media | `retrieveMediaFile` | Needs the collection |  |
 | Media | `getMediaFilesNames` | Needs the collection |  |
-| Media | `getMediaDirPath` | Needs the collection |  |
+| Media | `getMediaDirPath` | Dropped: Kelma keeps media in its own storage, not a folder to drop files into |  |
 | Media | `deleteMediaFile` | Needs the collection |  |
 | Miscellaneous | `requestPermission` | Yes | Yes |
 | Miscellaneous | `version` | Yes | Yes |
@@ -96,14 +101,14 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 | Miscellaneous | `multi` | Yes |  |
 | Miscellaneous | `exportPackage` | Needs the collection |  |
 | Miscellaneous | `importPackage` | Needs the collection |  |
-| Miscellaneous | `reloadCollection` | Needs the collection |  |
+| Miscellaneous | `reloadCollection` | Dropped: rereads Anki's collection after another program changed it; Kelma's is never stale that way |  |
 | Model | `modelNames` | Needs the collection | Yes |
 | Model | `modelNamesAndIds` | Needs the collection |  |
 | Model | `findModelsById` | Needs the collection |  |
 | Model | `findModelsByName` | Needs the collection |  |
 | Model | `modelFieldNames` | Needs the collection | Yes |
-| Model | `modelFieldDescriptions` | Needs the collection |  |
-| Model | `modelFieldFonts` | Needs the collection |  |
+| Model | `modelFieldDescriptions` | Dropped: Anki editor settings that Kelma only carries through for export |  |
+| Model | `modelFieldFonts` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelFieldsOnTemplates` | Needs the collection |  |
 | Model | `createModel` | Needs the collection | Yes |
 | Model | `modelTemplates` | Needs the collection |  |
@@ -119,9 +124,9 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 | Model | `modelFieldReposition` | Needs the collection |  |
 | Model | `modelFieldAdd` | Needs the collection |  |
 | Model | `modelFieldRemove` | Needs the collection |  |
-| Model | `modelFieldSetFont` | Needs the collection |  |
-| Model | `modelFieldSetFontSize` | Needs the collection |  |
-| Model | `modelFieldSetDescription` | Needs the collection |  |
+| Model | `modelFieldSetFont` | Dropped: Anki editor settings that Kelma only carries through for export |  |
+| Model | `modelFieldSetFontSize` | Dropped: Anki editor settings that Kelma only carries through for export |  |
+| Model | `modelFieldSetDescription` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelNameFromId` | Needs the collection |  |
 | Note | `addNote` | Needs the collection | Yes |
 | Note | `addNotes` | Needs the collection |  |
@@ -129,31 +134,31 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 | Note | `canAddNotesWithErrorDetail` | Needs the collection |  |
 | Note | `updateNoteFields` | Needs the collection | Yes |
 | Note | `updateNote` | Needs the collection |  |
-| Note | `updateNoteModel` | Needs the collection |  |
+| Note | `updateNoteModel` | Dropped: Kelma can't move a note to another note type (dropped for 1.0) |  |
 | Note | `updateNoteTags` | Needs the collection |  |
 | Note | `getNoteTags` | Needs the collection |  |
 | Note | `addTags` | Needs the collection | Yes |
 | Note | `removeTags` | Needs the collection |  |
 | Note | `getTags` | Needs the collection |  |
-| Note | `clearUnusedTags` | Needs the collection |  |
+| Note | `clearUnusedTags` | Dropped: Kelma's tags exist only on notes, so none can be unused |  |
 | Note | `replaceTags` | Needs the collection |  |
 | Note | `replaceTagsInAllNotes` | Needs the collection |  |
 | Note | `findNotes` | Needs the collection | Yes |
 | Note | `notesInfo` | Needs the collection | Yes |
 | Note | `notesModTime` | Needs the collection | Yes |
 | Note | `deleteNotes` | Needs the collection |  |
-| Note | `removeEmptyNotes` | Needs the collection |  |
+| Note | `removeEmptyNotes` | Dropped: Kelma has no empty-cards tool |  |
 | Note | `canAddNote` | Needs the collection |  |
 | Note | `canAddNoteWithErrorDetail` | Needs the collection |  |
 | Statistic | `getNumCardsReviewedToday` | Needs the collection |  |
 | Statistic | `getNumCardsReviewedByDay` | Needs the collection |  |
-| Statistic | `getCollectionStatsHTML` | Needs the collection |  |
+| Statistic | `getCollectionStatsHTML` | Dropped: Anki's HTML statistics report; Kelma's statistics are its own |  |
 | Statistic | `cardReviews` | Needs the collection |  |
 | Statistic | `getReviewsOfCards` | Needs the collection |  |
 | Statistic | `getLatestReviewID` | Needs the collection |  |
 | Statistic | `insertReviews` | Needs the collection |  |
 
-4 of 122 legacy actions.
+4 of 107 legacy actions; 15 dropped.
 
 ## API v1 methods
 
@@ -167,8 +172,8 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 | Profiles | `profiles.switch` | Not yet |
 | Collection lifecycle | `collection.get` | Not yet |
 | Collection lifecycle | `collection.sync` | Not yet |
-| Collection lifecycle | `collection.refresh` | Not yet |
-| Collection lifecycle | `collection.checkIntegrity` | Not yet |
+| Collection lifecycle | `collection.refresh` | Dropped: rereads Anki's collection after another program changed it; Kelma's is never stale that way |
+| Collection lifecycle | `collection.checkIntegrity` | Dropped: Kelma has no Check Database |
 | Collection lifecycle | `collection.undo` | Not yet |
 | Notes | `notes.get` | Not yet |
 | Notes | `notes.getMany` | Not yet |
@@ -179,14 +184,14 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 | Notes | `notes.createMany` | Not yet |
 | Notes | `notes.update` | Not yet |
 | Notes | `notes.delete` | Not yet |
-| Notes | `notes.planConversion` | Not yet |
-| Notes | `notes.convert` | Not yet |
-| Notes | `notes.findEmpty` | Not yet |
+| Notes | `notes.planConversion` | Dropped: Kelma can't move a note to another note type (dropped for 1.0) |
+| Notes | `notes.convert` | Dropped: Kelma can't move a note to another note type (dropped for 1.0) |
+| Notes | `notes.findEmpty` | Dropped: Kelma has no empty-cards tool |
 | Tags | `tags.list` | Not yet |
 | Tags | `tags.add` | Not yet |
 | Tags | `tags.remove` | Not yet |
 | Tags | `tags.replace` | Not yet |
-| Tags | `tags.deleteUnused` | Not yet |
+| Tags | `tags.deleteUnused` | Dropped: Kelma's tags exist only on notes, so none can be unused |
 | Cards | `cards.get` | Not yet |
 | Cards | `cards.getMany` | Not yet |
 | Cards | `cards.search` | Not yet |
@@ -227,13 +232,13 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 | Media | `media.get` | Not yet |
 | Media | `media.list` | Not yet |
 | Media | `media.delete` | Not yet |
-| Media | `media.getDirectory` | Not yet |
+| Media | `media.getDirectory` | Dropped: Kelma keeps media in its own storage, not a folder to drop files into |
 | Review history | `reviews.list` | Not yet |
 | Review history | `reviews.getLatestId` | Not yet |
 | Statistics | `statistics.getToday` | Not yet |
 | Statistics | `statistics.getReviewDays` | Not yet |
 | Statistics | `statistics.getSummary` | Not yet |
-| Statistics | `statistics.getHtml` | Not yet |
+| Statistics | `statistics.getHtml` | Dropped: Anki's HTML statistics report; Kelma's statistics are its own |
 | Package import and export | `packages.import` | Not yet |
 | Package import and export | `packages.export` | Not yet |
 | Browser | `browser.open` | Not yet |
@@ -251,9 +256,9 @@ until it does, those actions answer `unsupported action`, as Anki-Connect does f
 | Application | `application.navigate` | Not yet |
 | Application | `application.importFile` | Not yet |
 | Application | `application.exit` | Not yet |
-| Advanced writes | `advanced.cards.update` | Not yet |
+| Advanced writes | `advanced.cards.update` | Dropped: writes Anki's raw card columns, which Kelma doesn't have |
 | Advanced writes | `advanced.reviews.import` | Not yet |
 | Operation tracking | `operations.get` | Not yet |
 | Operation tracking | `operations.cancel` | Not yet |
 
-0 of 96 v1 methods.
+0 of 87 v1 methods; 9 dropped.
