@@ -16,4 +16,19 @@ public interface KelmaPluginContext {
 
     /** A diagnostic shown in Plugin Manager: level is debug, info, warn, or error. */
     void log(String level, String message);
+
+    /** The learner's collection (capabilities {@code NotesRead} and {@code NotesWrite}). */
+    KelmaCollection getCollection();
+
+    /** Kelma's screens (capability {@code Screens}). */
+    KelmaScreens getScreens();
+
+    /** The plugin's own small store. */
+    KelmaSettings getSettings();
+
+    /**
+     * Asks the learner in a small dialog: one of the choices, or null when dismissed or unanswered (capability
+     * {@code Screens}).
+     */
+    String ask(String title, String message, java.util.List<String> choices);
 }

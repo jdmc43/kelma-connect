@@ -22,6 +22,9 @@ class HttpTransportTest {
     Path dir;
 
     private Origins origins;
+    /** What the learner answers when a browser asks. */
+    private final java.util.concurrent.atomic.AtomicReference<String> answer =
+            new java.util.concurrent.atomic.AtomicReference<>(Origins.NOT_NOW);
     private HttpTransport transport;
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -29,7 +32,7 @@ class HttpTransportTest {
     void setUp() throws Exception {
         Settings settings = Settings.load(dir.resolve("config.json"));
         settings.webBindPort = 0;
-        origins = new Origins(settings, origin -> { });
+        origins = new Origins(settings, origin -> answer.get());
         transport = new HttpTransport(settings, origins, new LegacyApi(settings, origins), 1024);
         transport.start();
     }
@@ -78,11 +81,11 @@ class HttpTransportTest {
         assertEquals("{\"result\": {\"permission\": \"denied\"}, \"error\": null}",
                 send("POST", "{\"action\":\"requestPermission\",\"version\":6}", extension).body());
 
-        origins.allowWaiting();
-        assertEquals(VERSION_6, send("POST", VERSION_REQUEST, extension).body());
+        answer.set(Origins.ALLOW);
         assertEquals("{\"result\": {\"permission\": \"granted\", \"requireApikey\": false, \"version\": 6}, "
                 + "\"error\": null}",
                 send("POST", "{\"action\":\"requestPermission\",\"version\":6}", extension).body());
+        assertEquals(VERSION_6, send("POST", VERSION_REQUEST, extension).body());
     }
 
     @Test
