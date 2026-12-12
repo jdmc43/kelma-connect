@@ -10,9 +10,8 @@ a name it doesn't know (`unsupported action`, or JSON-RPC's unknown method), and
 don't list them. Where an action that stays carries Anki-only fields, such as ease in card information or Anki's
 deck-option settings, the reply leaves those fields out.
 
-The collection actions use Kelma Review's plugin collection API (Kelma Review PRs #130 and #132 to #135) and
-Browse's Anki search syntax (#131). Those not done yet answer `unsupported action`, as Anki-Connect does for an
-action it doesn't know.
+The collection actions use Kelma Review's plugin collection API and Browse's Anki search syntax, both in Kelma Review
+1.0.33. Those not done yet answer `unsupported action`, as Anki-Connect does for an action it doesn't know.
 
 Where KelmaConnect differs from Anki-Connect so far:
 - **Numbers:** Kelma names a note by its guid and a deck by its name, so their numbers are derived from those (53
