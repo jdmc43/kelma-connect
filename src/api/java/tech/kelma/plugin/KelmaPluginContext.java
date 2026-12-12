@@ -23,6 +23,9 @@ public interface KelmaPluginContext {
     /** Kelma's screens (capability {@code Screens}). */
     KelmaScreens getScreens();
 
+    /** The accounts on this device, and syncing (capability {@code Accounts}). */
+    KelmaAccounts getAccounts();
+
     /** The plugin's own small store. */
     KelmaSettings getSettings();
 

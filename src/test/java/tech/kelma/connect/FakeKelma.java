@@ -1,5 +1,6 @@
 package tech.kelma.connect;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +12,7 @@ import tech.kelma.plugin.KelmaCollection;
 import tech.kelma.plugin.KelmaDeck;
 import tech.kelma.plugin.KelmaDeckCounts;
 import tech.kelma.plugin.KelmaDeckOptions;
+import tech.kelma.plugin.KelmaImported;
 import tech.kelma.plugin.KelmaNewNote;
 import tech.kelma.plugin.KelmaNewNoteType;
 import tech.kelma.plugin.KelmaNextReview;
@@ -417,5 +419,26 @@ final class FakeKelma implements KelmaCollection {
             throw new KelmaPluginException(KelmaPluginException.Kind.NotFound, "The note type has no field " + name);
         }
         return index;
+    }
+
+    final List<String> imported = new ArrayList<>();
+
+    @Override
+    public byte[] exportPackage(String deck, boolean withScheduling, boolean withMedia) {
+        return ("apkg " + deck + (withScheduling ? " with scheduling" : "")).getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public void deleteMedia(String name) {
+        if (name.startsWith("synced")) {
+            throw new KelmaPluginException(KelmaPluginException.Kind.Invalid, name + " has synced");
+        }
+        media.remove(name);
+    }
+
+    @Override
+    public KelmaImported importFile(String filename, byte[] bytes) {
+        imported.add(filename + ": " + new String(bytes, StandardCharsets.UTF_8));
+        return new KelmaImported(1, 1, 0, 0, List.of());
     }
 }

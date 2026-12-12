@@ -28,7 +28,7 @@ class GuiActionsTest {
         Settings settings = Settings.load(dir.resolve("config.json"));
         kelma = new FakeKelma();
         api = new LegacyApi(settings, new Origins(settings, origin -> Origins.NOT_NOW));
-        CollectionActions.registerAll(api, kelma, screens);
+        CollectionActions.registerAll(api, kelma, screens, new FakeAccounts());
         kelma.note("hund", "Hund", "dog", List.of());
         hund = Ids.of("hund");
         hundCard = kelma.notes.get("hund").getCardIds().get(0);
