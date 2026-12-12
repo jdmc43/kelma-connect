@@ -6,13 +6,17 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
 
 ## Status
 
-**0.1** speaks Anki-Connect's protocol:
-- It accepts legacy requests at versions 4 to 6, with the optional API key.
-- It handles browser origins and their permission.
-- It answers `version`, `requestPermission`, `apiReflect` and `multi`.
+**0.2** answers the actions asbplayer uses, with Anki-Connect's parameters, results and error words:
+- decks and note types: `deckNames`, `createDeck`, `modelNames`, `modelFieldNames`, `createModel`;
+- notes and cards: `findNotes`, `findCards`, `notesInfo`, `cardsInfo`, `notesModTime`, `cardsModTime`,
+  `areSuspended`, `addNote` (with its duplicate check and audio, video and pictures), `updateNoteFields`, `addTags`;
+- `storeMediaFile`;
+- `guiBrowse` and `guiAddCards`, which open Kelma's Browse and Add screens;
+- the protocol, with `version`, `requestPermission` (Kelma asks you in a dialog), `apiReflect` and `multi`.
 
-The actions that read or change your cards (decks, notes, cards, note types, media) need Kelma Review to give plugins
-access to the collection, which is the next step. Until then they answer `unsupported action`.
+It needs Kelma Review with its plugin collection API and Anki search syntax (the release after 1.0.32). Searches are
+Anki's, read by Kelma's Browse. Where it differs from Anki-Connect is in
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 **1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma
 Review (107 actions and 87 methods), as Anki-Connect's guides describe them. Those that only make sense inside Anki
@@ -29,9 +33,8 @@ type. [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) tracks each one, starting w
 Anki-Connect uses the same port. If Anki is open with Anki-Connect, close it, or give KelmaConnect another port
 (below).
 
-**Browser extensions** such as asbplayer ask for permission first. Kelma Review's plugins can't show a dialog yet, so
-the request waits, and Plugin Manager's log says which app asked. To allow it, run **KelmaConnect: allow the app that
-asked** from Cmd/Ctrl+K. **KelmaConnect: status** shows the address, the allowed apps and those waiting.
+**Browser extensions** such as asbplayer ask for permission first: Kelma Review asks you whether to let the app use
+KelmaConnect (Allow, Not now, Never). **KelmaConnect: status** (Cmd/Ctrl+K) shows the address and the allowed apps.
 
 ## Settings
 
