@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 import tech.kelma.plugin.KelmaCardInfo;
 import tech.kelma.plugin.KelmaReview;
 
-/** Anki-Connect's review history and counts, and media reading. Ease (Anki's {@code factor}) has no place in Kelma. */
+/** Anki-Connect's review history and counts, and reading and deleting media. Ease (Anki's factor) isn't Kelma's. */
 final class ReviewActions {
     private static final List<String> KINDS = List.of("learning", "review", "relearning", "early", "manual");
 
@@ -31,6 +31,10 @@ final class ReviewActions {
         api.register("retrieveMediaFile", (params, call) -> Lookups.kelma(() -> {
             byte[] bytes = lookups.collection.readMedia(params.text("filename"));
             return bytes == null ? (Object) false : Base64.getEncoder().encodeToString(bytes);
+        }));
+        api.register("deleteMediaFile", (params, call) -> Lookups.kelma(() -> {
+            lookups.collection.deleteMedia(params.text("filename"));
+            return null;
         }));
         api.register("getMediaFilesNames", (params, call) -> Lookups.kelma(() -> {
             String pattern = params.optionalText("pattern");

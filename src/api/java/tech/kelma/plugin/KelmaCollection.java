@@ -33,6 +33,8 @@ public interface KelmaCollection {
 
     byte[] readMedia(String name);
 
+    byte[] exportPackage(String deck, boolean withScheduling, boolean withMedia);
+
     KelmaRenderedCard render(long cardId);
 
     List<KelmaNextReview> nextReviews(long cardId);
@@ -88,4 +90,8 @@ public interface KelmaCollection {
     KelmaNoteType editNoteType(long id, List<KelmaNoteTypeEdit> edits);
 
     String storeMedia(String name, byte[] bytes);
+
+    void deleteMedia(String name);
+
+    KelmaImported importFile(String filename, byte[] bytes);
 }

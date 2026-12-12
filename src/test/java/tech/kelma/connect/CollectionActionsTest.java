@@ -28,7 +28,7 @@ class CollectionActionsTest {
         Settings settings = Settings.load(dir.resolve("config.json"));
         kelma = new FakeKelma();
         api = new LegacyApi(settings, new Origins(settings, origin -> Origins.NOT_NOW));
-        CollectionActions.registerAll(api, kelma, screens);
+        CollectionActions.registerAll(api, kelma, screens, new FakeAccounts());
         kelma.note("hund", "Hund", "dog", List.of("animals"));
     }
 
@@ -208,7 +208,7 @@ class CollectionActionsTest {
         // A fresh KelmaConnect (after a restart) still finds it.
         LegacyApi fresh = new LegacyApi(Settings.load(dir.resolve("config.json")), new Origins(
                 Settings.load(dir.resolve("config.json")), origin -> Origins.NOT_NOW));
-        CollectionActions.registerAll(fresh, kelma, screens);
+        CollectionActions.registerAll(fresh, kelma, screens, new FakeAccounts());
         Map<?, ?> again = (Map<?, ?>) fresh.reply(Json.parse("{\"action\":\"areSuspended\",\"version\":6,"
                 + "\"params\":{\"cards\":[" + number + "]}}"), null);
         assertEquals(List.of(false), again.get("result"));
