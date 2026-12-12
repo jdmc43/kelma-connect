@@ -21,6 +21,14 @@ public interface KelmaCollection {
 
     byte[] readMedia(String name);
 
+    KelmaRenderedCard render(long cardId);
+
+    List<KelmaNextReview> nextReviews(long cardId);
+
+    List<KelmaReview> reviews(List<Long> cardIds);
+
+    List<KelmaReview> reviewsSince(long afterMillis);
+
     List<KelmaAddedNote> addNotes(List<KelmaNewNote> notes);
 
     void updateNote(String guid, Map<String, String> fields, List<String> tags);
@@ -35,7 +43,19 @@ public interface KelmaCollection {
 
     void setSuspended(List<Long> ids, boolean suspended);
 
+    void answer(long cardId, int answer, long takenMillis);
+
+    void reset(List<Long> ids);
+
+    void setDueDate(List<Long> ids, int daysFromToday);
+
+    void setFlag(List<Long> ids, int flag);
+
+    void setBuried(List<Long> ids, boolean buried);
+
     void createDeck(String name);
+
+    void deleteDeck(String name);
 
     KelmaNoteType createNoteType(KelmaNewNoteType noteType);
 

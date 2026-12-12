@@ -23,60 +23,51 @@ import tech.kelma.plugin.KelmaTemplate;
  * Browse and Add screens, with Anki-Connect's parameters, results and error words.
  */
 final class CollectionActions {
+    private final Lookups lookups;
     private final KelmaCollection collection;
     private final KelmaScreens screens;
     private final Ids ids;
 
-    CollectionActions(KelmaCollection collection, KelmaScreens screens, Ids ids) {
-        this.collection = collection;
+    CollectionActions(Lookups lookups, KelmaScreens screens) {
+        this.lookups = lookups;
+        this.collection = lookups.collection;
         this.screens = screens;
-        this.ids = ids;
+        this.ids = lookups.ids;
+    }
+
+    /** Every action KelmaConnect answers with Kelma's collection and screens, on [api]. */
+    static void registerAll(LegacyApi api, KelmaCollection collection, KelmaScreens screens) {
+        Lookups lookups = new Lookups(collection, new Ids());
+        new CollectionActions(lookups, screens).registerInto(api);
+        new NoteActions(lookups).registerInto(api);
+        new CardActions(lookups).registerInto(api);
+        new ModelActions(lookups).registerInto(api);
+        new ReviewActions(lookups).registerInto(api);
     }
 
     void registerInto(LegacyApi api) {
-        api.register("deckNames", (params, call) -> kelma(() -> deckNames()));
-        api.register("createDeck", (params, call) -> kelma(() -> createDeck(params.text("deck"))));
+        api.register("deckNames", (params, call) -> Lookups.kelma(() -> deckNames()));
+        api.register("createDeck", (params, call) -> Lookups.kelma(() -> createDeck(params.text("deck"))));
         api.register("modelNames", (params, call) ->
-                kelma(() -> collection.noteTypes().stream().map(KelmaNoteType::getName).toList()));
-        api.register("modelFieldNames", (params, call) -> kelma(() -> modelFieldNames(params)));
-        api.register("createModel", (params, call) -> kelma(() -> createModel(params)));
-        api.register("findNotes", (params, call) -> kelma(() -> findNotes(params.optionalText("query"))));
+                Lookups.kelma(() -> collection.noteTypes().stream().map(KelmaNoteType::getName).toList()));
+        api.register("modelFieldNames", (params, call) -> Lookups.kelma(() -> modelFieldNames(params)));
+        api.register("createModel", (params, call) -> Lookups.kelma(() -> createModel(params)));
+        api.register("findNotes", (params, call) -> Lookups.kelma(() -> findNotes(params.optionalText("query"))));
         api.register("findCards", (params, call) ->
-                kelma(() -> cardNumbers(collection.searchCards(query(params.optionalText("query"))))));
-        api.register("notesInfo", (params, call) -> kelma(() -> notesInfo(params)));
-        api.register("notesModTime", (params, call) -> kelma(() -> notesModTime(params.ids("notes"))));
-        api.register("cardsInfo", (params, call) -> kelma(() -> cardsInfo(params)));
-        api.register("cardsModTime", (params, call) -> kelma(() -> cardsModTime(params.ids("cards"))));
-        api.register("areSuspended", (params, call) -> kelma(() -> areSuspended(params.ids("cards"))));
-        api.register("addNote", (params, call) -> kelma(() -> addNote(NoteInput.of(params.raw("note")))));
+                Lookups.kelma(() -> guiFound(params.optionalText("query"))));
+        api.register("notesInfo", (params, call) -> Lookups.kelma(() -> notesInfo(params)));
+        api.register("notesModTime", (params, call) -> Lookups.kelma(() -> notesModTime(params.ids("notes"))));
+        api.register("cardsInfo", (params, call) -> Lookups.kelma(() -> cardsInfo(params)));
+        api.register("cardsModTime", (params, call) -> Lookups.kelma(() -> cardsModTime(params.ids("cards"))));
+        api.register("areSuspended", (params, call) -> Lookups.kelma(() -> areSuspended(params.ids("cards"))));
+        api.register("addNote", (params, call) ->
+                Lookups.kelma(() -> NoteChecks.add(lookups, NoteChecks.check(lookups, params.raw("note")))));
         api.register("updateNoteFields", (params, call) ->
-                kelma(() -> updateNoteFields(NoteInput.of(params.raw("note")))));
-        api.register("addTags", (params, call) -> kelma(() -> addTags(params)));
-        api.register("storeMediaFile", (params, call) -> kelma(() -> storeMediaFile(params)));
-        api.register("guiBrowse", (params, call) -> kelma(() -> guiBrowse(params.optionalText("query"))));
-        api.register("guiAddCards", (params, call) -> kelma(() -> guiAddCards(params.raw("note"))));
-    }
-
-    /** Runs an action, giving Kelma's refusal as the action's error. */
-    private static Object kelma(java.util.function.Supplier<Object> action) {
-        try {
-            return action.get();
-        } catch (KelmaPluginException refused) {
-            throw new ActionError(refused.getMessage());
-        }
-    }
-
-    private static String query(String query) {
-        return query == null ? "" : query;
-    }
-
-    private List<Long> cardNumbers(List<Long> cardIds) {
-        return cardIds.stream().map(ids::card).toList();
-    }
-
-    /** The cards clients' numbers mean, in order. */
-    private List<Long> cardIds(List<Long> numbers) {
-        return numbers.stream().map(number -> ids.cardId(number, () -> collection.searchCards(""))).toList();
+                Lookups.kelma(() -> updateNoteFields(NoteInput.of(params.raw("note")))));
+        api.register("addTags", (params, call) -> Lookups.kelma(() -> addTags(params)));
+        api.register("storeMediaFile", (params, call) -> Lookups.kelma(() -> storeMediaFile(params)));
+        api.register("guiBrowse", (params, call) -> Lookups.kelma(() -> guiBrowse(params.optionalText("query"))));
+        api.register("guiAddCards", (params, call) -> Lookups.kelma(() -> guiAddCards(params.raw("note"))));
     }
 
     private List<String> deckNames() {
@@ -119,7 +110,7 @@ final class CollectionActions {
     }
 
     /** A note type as Anki-Connect's legacy note-type dictionary shows one. */
-    private static Map<String, Object> modelRecord(KelmaNoteType type) {
+    static Map<String, Object> modelRecord(KelmaNoteType type) {
         Map<String, Object> model = new LinkedHashMap<>();
         model.put("id", type.getId());
         model.put("name", type.getName());
@@ -144,23 +135,14 @@ final class CollectionActions {
     }
 
     private List<Long> findNotes(String query) {
-        return collection.searchNotes(query(query)).stream().map(ids::note).toList();
-    }
-
-    /** The notes with these numbers, in order; null for a number that names no note. */
-    private List<String> guids(List<Long> noteIds) {
-        List<String> guids = new ArrayList<>();
-        for (long id : noteIds) {
-            guids.add(ids.noteGuid(id, () -> collection.searchNotes("")));
-        }
-        return guids;
+        return collection.searchNotes(Lookups.query(query)).stream().map(ids::note).toList();
     }
 
     private List<Map<String, Object>> notesInfo(Params params) {
-        List<String> guids = params.has("notes") ? guids(params.ids("notes"))
-                : collection.searchNotes(query(params.optionalText("query")));
-        Map<String, KelmaNote> notes = byGuid(guids);
-        Map<Long, String> modelNames = modelNames();
+        List<String> guids = params.has("notes") ? lookups.guids(params.ids("notes"))
+                : collection.searchNotes(Lookups.query(params.optionalText("query")));
+        Map<String, KelmaNote> notes = lookups.notesByGuid(guids);
+        Map<Long, String> modelNames = lookups.modelNames();
         List<Map<String, Object>> records = new ArrayList<>();
         for (String guid : guids) {
             KelmaNote note = guid == null ? null : notes.get(guid);
@@ -175,19 +157,10 @@ final class CollectionActions {
             record.put("fields", fieldRecords(note));
             record.put("modelName", modelNames.getOrDefault(note.getNoteTypeId(), ""));
             record.put("mod", note.getModifiedAtMillis() / 1000);
-            record.put("cards", cardNumbers(note.getCardIds()));
+            record.put("cards", lookups.cardNumbers(note.getCardIds()));
             records.add(record);
         }
         return records;
-    }
-
-    private Map<String, KelmaNote> byGuid(List<String> guids) {
-        List<String> known = guids.stream().filter(java.util.Objects::nonNull).distinct().toList();
-        return collection.notes(known).stream().collect(Collectors.toMap(KelmaNote::getGuid, Function.identity()));
-    }
-
-    private Map<Long, String> modelNames() {
-        return collection.noteTypes().stream().collect(Collectors.toMap(KelmaNoteType::getId, KelmaNoteType::getName));
     }
 
     /** {@code {"Front": {"value": "...", "order": 0}, ...}}, in the note type's order. */
@@ -203,8 +176,8 @@ final class CollectionActions {
     }
 
     private List<Map<String, Object>> notesModTime(List<Long> noteIds) {
-        List<String> guids = guids(noteIds);
-        Map<String, KelmaNote> notes = byGuid(guids);
+        List<String> guids = lookups.guids(noteIds);
+        Map<String, KelmaNote> notes = lookups.notesByGuid(guids);
         List<Map<String, Object>> records = new ArrayList<>();
         for (String guid : guids) {
             KelmaNote note = guid == null ? null : notes.get(guid);
@@ -216,11 +189,12 @@ final class CollectionActions {
 
     private List<Map<String, Object>> cardsInfo(Params params) {
         List<Long> numbers = params.ids("cards");
-        List<Long> cardIds = cardIds(numbers);
+        List<Long> cardIds = lookups.cardIds(numbers);
         List<Object> wanted = params.has("fields") ? params.list("fields") : null;
         Map<Long, KelmaCardInfo> cards = cards(cardIds);
-        Map<String, KelmaNote> notes = byGuid(cards.values().stream().map(KelmaCardInfo::getNoteGuid).toList());
-        Map<Long, String> modelNames = modelNames();
+        List<String> noteGuids = cards.values().stream().map(KelmaCardInfo::getNoteGuid).toList();
+        Map<String, KelmaNote> notes = lookups.notesByGuid(noteGuids);
+        Map<Long, String> modelNames = lookups.modelNames();
         List<Map<String, Object>> records = new ArrayList<>();
         for (int i = 0; i < cardIds.size(); i++) {
             KelmaCardInfo card = cards.get(cardIds.get(i));
@@ -229,8 +203,12 @@ final class CollectionActions {
                 records.add(Map.of());
                 continue;
             }
+            boolean sides = wanted == null || wanted.contains("question") || wanted.contains("answer")
+                    || wanted.contains("css");
+            boolean next = wanted == null || wanted.contains("nextReviews");
             Map<String, Object> record = CardRecords.of(card, numbers.get(i),
-                    modelNames.getOrDefault(note.getNoteTypeId(), ""), ids.note(note.getGuid()), fieldRecords(note));
+                    modelNames.getOrDefault(note.getNoteTypeId(), ""), ids.note(note.getGuid()), fieldRecords(note),
+                    sides ? collection.render(card.getId()) : null, next ? collection.nextReviews(card.getId()) : null);
             if (wanted != null) {
                 record.keySet().retainAll(wanted);
             }
@@ -245,7 +223,7 @@ final class CollectionActions {
     }
 
     private List<Map<String, Object>> cardsModTime(List<Long> numbers) {
-        List<Long> cardIds = cardIds(numbers);
+        List<Long> cardIds = lookups.cardIds(numbers);
         Map<Long, KelmaCardInfo> cards = cards(cardIds);
         List<Map<String, Object>> records = new ArrayList<>();
         for (int i = 0; i < cardIds.size(); i++) {
@@ -257,38 +235,13 @@ final class CollectionActions {
     }
 
     private List<Boolean> areSuspended(List<Long> numbers) {
-        Map<Long, KelmaCardInfo> cards = cards(cardIds(numbers));
+        Map<Long, KelmaCardInfo> cards = cards(lookups.cardIds(numbers));
         List<Boolean> suspended = new ArrayList<>();
-        for (long id : cardIds(numbers)) {
+        for (long id : lookups.cardIds(numbers)) {
             KelmaCardInfo card = cards.get(id);
             suspended.add(card == null ? null : card.getSuspended());
         }
         return suspended;
-    }
-
-    private long addNote(Map<?, ?> note) {
-        KelmaNoteType type = NoteInput.noteType(collection, note);
-        if (!(note.get("deckName") instanceof String deck) || deck.isBlank()) {
-            throw new ActionError("Deck name is required");
-        }
-        if (deckNames().stream().noneMatch(deck::equalsIgnoreCase)) {
-            throw new ActionError("deck was not found: " + deck);
-        }
-        List<String> unknown = new ArrayList<>();
-        Map<String, String> fields = NoteInput.fields(note.get("fields"), type.getFields(), unknown);
-        String firstName = type.getFields().isEmpty() ? null : type.getFields().get(0);
-        String first = firstName == null ? "" : fields.getOrDefault(firstName, "");
-        if (NoteInput.plain(first).isEmpty() && !Attachments.target(note, type.getFields(), firstName)) {
-            throw new ActionError(Attachments.emptyMessage(type, unknown));
-        }
-        Map<?, ?> options = note.get("options") instanceof Map<?, ?> map ? map : Map.of();
-        if (NoteInput.duplicate(collection, type, deck, first, options)) {
-            throw new ActionError("cannot create note because it is a duplicate");
-        }
-        Attachments.store(collection, note, type.getFields(), fields);
-        KelmaAddedNote added = collection.addNotes(
-                List.of(new KelmaNewNote(deck, type.getId(), fields, NoteInput.tags(note.get("tags"))))).get(0);
-        return ids.note(added.getGuid());
     }
 
     private Object updateNoteFields(Map<?, ?> input) {
@@ -315,7 +268,7 @@ final class CollectionActions {
     }
 
     private Object addTags(Params params) {
-        List<String> guids = guids(params.ids("notes")).stream().filter(java.util.Objects::nonNull).toList();
+        List<String> guids = lookups.guids(params.ids("notes")).stream().filter(java.util.Objects::nonNull).toList();
         List<String> tags = NoteInput.tags(params.raw("tags"));
         if (params.bool("add", true)) {
             collection.addTags(guids, tags);
@@ -344,8 +297,13 @@ final class CollectionActions {
     }
 
     private List<Long> guiBrowse(String query) {
-        screens.browse(query(query));
-        return cardNumbers(collection.searchCards(query(query)));
+        screens.browse(Lookups.query(query));
+        return guiFound(query);
+    }
+
+    /** The cards a search finds, by the numbers clients know them by. */
+    private List<Long> guiFound(String query) {
+        return lookups.cardNumbers(collection.searchCards(Lookups.query(query)));
     }
 
     private long guiAddCards(Object input) {

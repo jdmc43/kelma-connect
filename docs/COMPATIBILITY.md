@@ -17,10 +17,16 @@ Where KelmaConnect differs from Anki-Connect so far:
 - **Numbers:** Kelma names a note by its guid and a deck by its name, so their numbers are derived from those (53
   bits, the same on every device). A card made on this device gets one too, as its own id doesn't fit in a
   JavaScript number.
-- **`cardsInfo`:** no `factor` (ease; dropped). `question`, `answer`, `css` and `nextReviews` are empty until
-  Kelma Review's plugin API part B renders cards and predicts intervals. `due` is the due day (days since 1970) for a
-  review card, the due time in seconds for a learning card, and 0 for a new card. `fieldOrder` is the card's
-  template number.
+- **`cardsInfo`:** no `factor` (ease; dropped). `answer` is the question, `<hr id=answer>`, then what Kelma's
+  reviewer shows below the question; `nextReviews` are the answer buttons' intervals in Anki's labels (`<1m`, `10m`,
+  `4d`, `1.5mo`). `due` is the due day (days since 1970) for a review card, the due time in seconds for a learning
+  card, and 0 for a new card. `fieldOrder` is the card's template number.
+- **Review history:** `factor` is 0 in `cardReviews` rows (they are positional) and left out of
+  `getReviewsOfCards`. Intervals of answers given in Kelma are 0 until KelmaSync fills them in; `getIntervals` then
+  uses the card's current interval for its latest answer. `usn` is -1.
+- **`areDue`:** a new card is due; any other is due once its due time has passed (Kelma's own timing).
+- **`setDueDate`:** `"3-7"` picks a day in the range; a final `!` (set the interval too) is accepted, but Kelma only
+  moves the due day.
 - **`notesInfo`:** `profile` is "Kelma" until accounts arrive with part B.
 - **Media:** a file whose name the collection already uses for other content is stored under a new name, which the
   reply (and a note's reference) uses; Kelma doesn't overwrite media, so `deleteExisting: true` does the same.
@@ -50,33 +56,33 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Card | `getEaseFactors` | Dropped: Kelma schedules with FSRS only and has no ease |  |
 | Card | `setEaseFactors` | Dropped: Kelma schedules with FSRS only and has no ease |  |
 | Card | `setSpecificValueOfCard` | Dropped: writes Anki's raw card columns, which Kelma doesn't have |  |
-| Card | `suspend` | Needs the collection |  |
-| Card | `unsuspend` | Needs the collection |  |
-| Card | `suspended` | Needs the collection |  |
+| Card | `suspend` | Yes |  |
+| Card | `unsuspend` | Yes |  |
+| Card | `suspended` | Yes |  |
 | Card | `areSuspended` | Yes | Yes |
-| Card | `areDue` | Needs the collection |  |
-| Card | `getIntervals` | Needs the collection |  |
+| Card | `areDue` | Yes |  |
+| Card | `getIntervals` | Yes |  |
 | Card | `findCards` | Yes | Yes |
-| Card | `cardsToNotes` | Needs the collection |  |
+| Card | `cardsToNotes` | Yes |  |
 | Card | `cardsModTime` | Yes | Yes |
 | Card | `cardsInfo` | Yes | Yes |
-| Card | `forgetCards` | Needs the collection |  |
-| Card | `relearnCards` | Needs the collection |  |
-| Card | `answerCards` | Needs the collection |  |
-| Card | `setDueDate` | Needs the collection |  |
+| Card | `forgetCards` | Yes |  |
+| Card | `relearnCards` | Yes |  |
+| Card | `answerCards` | Yes |  |
+| Card | `setDueDate` | Yes |  |
 | Deck | `deckNames` | Yes | Yes |
-| Deck | `deckNamesAndIds` | Needs the collection |  |
-| Deck | `getDecks` | Needs the collection |  |
+| Deck | `deckNamesAndIds` | Yes |  |
+| Deck | `getDecks` | Yes |  |
 | Deck | `createDeck` | Yes | Yes |
-| Deck | `changeDeck` | Needs the collection |  |
-| Deck | `deleteDecks` | Needs the collection |  |
+| Deck | `changeDeck` | Yes |  |
+| Deck | `deleteDecks` | Yes |  |
 | Deck | `getDeckConfig` | Needs the collection |  |
 | Deck | `saveDeckConfig` | Needs the collection |  |
 | Deck | `setDeckConfigId` | Needs the collection |  |
 | Deck | `cloneDeckConfigId` | Needs the collection |  |
 | Deck | `removeDeckConfigId` | Needs the collection |  |
 | Deck | `getDeckStats` | Needs the collection |  |
-| Deck | `deckNameFromId` | Needs the collection |  |
+| Deck | `deckNameFromId` | Yes |  |
 | Graphical | `guiBrowse` | Yes | Yes |
 | Graphical | `guiSelectCard` | Needs the collection |  |
 | Graphical | `guiSelectedNotes` | Needs the collection |  |
@@ -99,8 +105,8 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Graphical | `guiSelectNote` | Needs the collection |  |
 | Graphical | `guiReviewActive` | Needs the collection |  |
 | Media | `storeMediaFile` | Yes | Yes |
-| Media | `retrieveMediaFile` | Needs the collection |  |
-| Media | `getMediaFilesNames` | Needs the collection |  |
+| Media | `retrieveMediaFile` | Yes |  |
+| Media | `getMediaFilesNames` | Yes |  |
 | Media | `getMediaDirPath` | Dropped: Kelma keeps media in its own storage, not a folder to drop files into |  |
 | Media | `deleteMediaFile` | Needs the collection |  |
 | Miscellaneous | `requestPermission` | Yes | Yes |
@@ -115,16 +121,16 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Miscellaneous | `importPackage` | Needs the collection |  |
 | Miscellaneous | `reloadCollection` | Dropped: rereads Anki's collection after another program changed it; Kelma's is never stale that way |  |
 | Model | `modelNames` | Yes | Yes |
-| Model | `modelNamesAndIds` | Needs the collection |  |
-| Model | `findModelsById` | Needs the collection |  |
-| Model | `findModelsByName` | Needs the collection |  |
+| Model | `modelNamesAndIds` | Yes |  |
+| Model | `findModelsById` | Yes |  |
+| Model | `findModelsByName` | Yes |  |
 | Model | `modelFieldNames` | Yes | Yes |
 | Model | `modelFieldDescriptions` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelFieldFonts` | Dropped: Anki editor settings that Kelma only carries through for export |  |
-| Model | `modelFieldsOnTemplates` | Needs the collection |  |
+| Model | `modelFieldsOnTemplates` | Yes |  |
 | Model | `createModel` | Yes | Yes |
-| Model | `modelTemplates` | Needs the collection |  |
-| Model | `modelStyling` | Needs the collection |  |
+| Model | `modelTemplates` | Yes |  |
+| Model | `modelStyling` | Yes |  |
 | Model | `updateModelTemplates` | Needs the collection |  |
 | Model | `updateModelStyling` | Needs the collection |  |
 | Model | `findAndReplaceInModels` | Needs the collection |  |
@@ -139,38 +145,38 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Model | `modelFieldSetFont` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelFieldSetFontSize` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelFieldSetDescription` | Dropped: Anki editor settings that Kelma only carries through for export |  |
-| Model | `modelNameFromId` | Needs the collection |  |
+| Model | `modelNameFromId` | Yes |  |
 | Note | `addNote` | Yes | Yes |
-| Note | `addNotes` | Needs the collection |  |
-| Note | `canAddNotes` | Needs the collection |  |
-| Note | `canAddNotesWithErrorDetail` | Needs the collection |  |
+| Note | `addNotes` | Yes |  |
+| Note | `canAddNotes` | Yes |  |
+| Note | `canAddNotesWithErrorDetail` | Yes |  |
 | Note | `updateNoteFields` | Yes | Yes |
-| Note | `updateNote` | Needs the collection |  |
+| Note | `updateNote` | Yes |  |
 | Note | `updateNoteModel` | Dropped: Kelma can't move a note to another note type (dropped for 1.0) |  |
-| Note | `updateNoteTags` | Needs the collection |  |
-| Note | `getNoteTags` | Needs the collection |  |
+| Note | `updateNoteTags` | Yes |  |
+| Note | `getNoteTags` | Yes |  |
 | Note | `addTags` | Yes | Yes |
-| Note | `removeTags` | Needs the collection |  |
-| Note | `getTags` | Needs the collection |  |
+| Note | `removeTags` | Yes |  |
+| Note | `getTags` | Yes |  |
 | Note | `clearUnusedTags` | Dropped: Kelma's tags exist only on notes, so none can be unused |  |
-| Note | `replaceTags` | Needs the collection |  |
-| Note | `replaceTagsInAllNotes` | Needs the collection |  |
+| Note | `replaceTags` | Yes |  |
+| Note | `replaceTagsInAllNotes` | Yes |  |
 | Note | `findNotes` | Yes | Yes |
 | Note | `notesInfo` | Yes | Yes |
 | Note | `notesModTime` | Yes | Yes |
-| Note | `deleteNotes` | Needs the collection |  |
+| Note | `deleteNotes` | Yes |  |
 | Note | `removeEmptyNotes` | Dropped: Kelma has no empty-cards tool |  |
-| Note | `canAddNote` | Needs the collection |  |
-| Note | `canAddNoteWithErrorDetail` | Needs the collection |  |
+| Note | `canAddNote` | Yes |  |
+| Note | `canAddNoteWithErrorDetail` | Yes |  |
 | Statistic | `getNumCardsReviewedToday` | Needs the collection |  |
 | Statistic | `getNumCardsReviewedByDay` | Needs the collection |  |
 | Statistic | `getCollectionStatsHTML` | Dropped: Anki's HTML statistics report; Kelma's statistics are its own |  |
-| Statistic | `cardReviews` | Needs the collection |  |
-| Statistic | `getReviewsOfCards` | Needs the collection |  |
-| Statistic | `getLatestReviewID` | Needs the collection |  |
+| Statistic | `cardReviews` | Yes |  |
+| Statistic | `getReviewsOfCards` | Yes |  |
+| Statistic | `getLatestReviewID` | Yes |  |
 | Statistic | `insertReviews` | Needs the collection |  |
 
-22 of 107 legacy actions; 15 dropped.
+62 of 107 legacy actions; 15 dropped.
 
 ## API v1 methods
 
