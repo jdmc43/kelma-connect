@@ -105,6 +105,8 @@ class MoreActionsTest {
         assertEquals(List.of(List.of(6L)), result("getIntervals", "{\"cards\":[" + hundCard + "],\"complete\":true}"));
         result("relearnCards", "{\"cards\":[" + hundCard + "]}");
         assertEquals(1, kelma.history.get(1).getAnswer(), "a real Forgot");
+        assertEquals(List.of(-600L), result("getIntervals", "{\"cards\":[" + hundCard + "]}"),
+                "a relearning step, in negative seconds as Anki gives it");
         assertTrue(error("relearnCards", "{\"cards\":[" + hundCard + "]}").contains("not in review"));
         result("forgetCards", "{\"cards\":[" + hundCard + "]}");
         assertEquals("new", kelma.cards.get(hundCard).getPhase());
