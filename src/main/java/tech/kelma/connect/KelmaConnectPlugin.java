@@ -24,17 +24,19 @@ public final class KelmaConnectPlugin implements KelmaPlugin {
     public void start(KelmaPluginContext context) {
         Path file = Settings.defaultFile();
         context.registerCommand(context.getPluginId() + ".status", "KelmaConnect: status", arguments -> status(file));
-        context.registerCommand(context.getPluginId() + ".allow", "KelmaConnect: allow the app that asked",
-                arguments -> allowWaiting(context));
         try {
             settings = Settings.load(file);
         } catch (IOException | ActionError e) {
             context.log("error", "Can't read " + file + ": " + e.getMessage());
             return;
         }
-        origins = new Origins(settings, origin -> context.log("warn", origin + " asked to use KelmaConnect. To allow "
-                + "it, run \"KelmaConnect: allow the app that asked\" from Cmd/Ctrl+K."));
-        transport = new HttpTransport(settings, origins, new LegacyApi(settings, origins));
+        origins = new Origins(settings, origin -> context.ask("Let another app use KelmaConnect?",
+                origin + " wants to read and add cards in Kelma Review through KelmaConnect. Allow it only if you "
+                        + "know this app.",
+                List.of(Origins.ALLOW, Origins.NOT_NOW, Origins.NEVER)));
+        LegacyApi legacy = new LegacyApi(settings, origins);
+        new CollectionActions(context.getCollection(), context.getScreens(), new Ids()).registerInto(legacy);
+        transport = new HttpTransport(settings, origins, legacy);
         try {
             transport.start();
             context.log("info", "KelmaConnect " + version() + " is listening on " + address() + ".");
@@ -65,23 +67,8 @@ public final class KelmaConnectPlugin implements KelmaPlugin {
         status.put("version", version());
         status.put("listening", transport != null ? address() : null);
         status.put("allowedOrigins", origins != null ? origins.allowed() : List.of());
-        status.put("waitingOrigins", origins != null ? origins.waiting() : List.of());
         status.put("settings", file.toString());
         return status;
-    }
-
-    private Object allowWaiting(KelmaPluginContext context) {
-        if (origins == null) {
-            return List.of();
-        }
-        try {
-            List<String> allowed = origins.allowWaiting();
-            context.log("info", allowed.isEmpty() ? "No app is waiting to be allowed." : "Allowed " + allowed + ".");
-            return allowed;
-        } catch (IOException e) {
-            context.log("error", "Can't save the allowed apps: " + e.getMessage());
-            return List.of();
-        }
     }
 
     /** The plugin's version, from its own manifest. */
