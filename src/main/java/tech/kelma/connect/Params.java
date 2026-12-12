@@ -38,6 +38,32 @@ final class Params {
         return values.get(name);
     }
 
+    /** A text parameter that must be there (a number or boolean becomes its text, as the legacy API allows). */
+    String text(String name) {
+        Object value = values.get(name);
+        if (value == null) {
+            throw new ActionError(name + " is required");
+        }
+        if (value instanceof Map<?, ?> || value instanceof List<?>) {
+            throw new ActionError(name + " must be text");
+        }
+        return value instanceof String string ? string : Json.write(value);
+    }
+
+    /** A text parameter that may be missing or null. */
+    String optionalText(String name) {
+        return values.get(name) == null ? null : text(name);
+    }
+
+    /** A note id, card id or model id parameter: a list of whole numbers (a single one is a list of one). */
+    List<Long> ids(String name) {
+        List<Long> ids = new ArrayList<>();
+        for (Object value : list(name)) {
+            ids.add(integer(value, name));
+        }
+        return ids;
+    }
+
     boolean has(String name) {
         return values.get(name) != null;
     }

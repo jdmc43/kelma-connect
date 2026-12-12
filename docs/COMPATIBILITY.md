@@ -10,8 +10,20 @@ a name it doesn't know (`unsupported action`, or JSON-RPC's unknown method), and
 don't list them. Where an action that stays carries Anki-only fields, such as ease in card information or Anki's
 deck-option settings, the reply leaves those fields out.
 
-Most actions read or change the collection. Kelma Review's plugin API doesn't give plugins the collection yet;
-until it does, those actions answer `unsupported action` too.
+The collection actions use Kelma Review's plugin collection API (Kelma Review PR #130) and Browse's Anki search
+syntax (#131). Those not done yet answer `unsupported action`, as Anki-Connect does for an action it doesn't know.
+
+Where KelmaConnect differs from Anki-Connect so far:
+- **Numbers:** Kelma names a note by its guid and a deck by its name, so their numbers are derived from those (53
+  bits, the same on every device). A card made on this device gets one too, as its own id doesn't fit in a
+  JavaScript number.
+- **`cardsInfo`:** no `factor` (ease; dropped). `question`, `answer`, `css` and `nextReviews` are empty until
+  Kelma Review's plugin API part B renders cards and predicts intervals. `due` is the due day (days since 1970) for a
+  review card, the due time in seconds for a learning card, and 0 for a new card. `fieldOrder` is the card's
+  template number.
+- **`notesInfo`:** `profile` is "Kelma" until accounts arrive with part B.
+- **Media:** a file whose name the collection already uses for other content is stored under a new name, which the
+  reply (and a note's reference) uses; Kelma doesn't overwrite media, so `deleteExisting: true` does the same.
 
 **Used by asbplayer** marks the actions asbplayer calls, so they come first.
 
@@ -24,7 +36,7 @@ until it does, those actions answer `unsupported action` too.
 | Versions 4 (bare result) to 6 (`result`/`error` envelope), decimal-string versions | Yes |
 | `apiKey` in the body; `requestPermission` exempt | Yes |
 | Browser origins: `webCorsOriginList`, `ignoreOriginList`, CORS on every reply, open preflight, 403 otherwise | Yes |
-| Permission prompt | Differs: Kelma Review plugins can't show a dialog yet. The origin waits; the learner allows it with **KelmaConnect: allow the app that asked** (Cmd/Ctrl+K) |
+| Permission prompt | Yes: Kelma's dialog asks "Let another app use KelmaConnect?" (Allow, Not now, Never) and waits for the answer; Never puts the origin in `ignoreOriginList` |
 | 128 MiB legacy bodies, 413 beyond | Yes |
 | `multi`: in order, each item's own version and key, 16 levels | Yes |
 | `apiLogPath` | Not yet |
@@ -41,21 +53,21 @@ until it does, those actions answer `unsupported action` too.
 | Card | `suspend` | Needs the collection |  |
 | Card | `unsuspend` | Needs the collection |  |
 | Card | `suspended` | Needs the collection |  |
-| Card | `areSuspended` | Needs the collection | Yes |
+| Card | `areSuspended` | Yes | Yes |
 | Card | `areDue` | Needs the collection |  |
 | Card | `getIntervals` | Needs the collection |  |
-| Card | `findCards` | Needs the collection | Yes |
+| Card | `findCards` | Yes | Yes |
 | Card | `cardsToNotes` | Needs the collection |  |
-| Card | `cardsModTime` | Needs the collection | Yes |
-| Card | `cardsInfo` | Needs the collection | Yes |
+| Card | `cardsModTime` | Yes | Yes |
+| Card | `cardsInfo` | Yes | Yes |
 | Card | `forgetCards` | Needs the collection |  |
 | Card | `relearnCards` | Needs the collection |  |
 | Card | `answerCards` | Needs the collection |  |
 | Card | `setDueDate` | Needs the collection |  |
-| Deck | `deckNames` | Needs the collection | Yes |
+| Deck | `deckNames` | Yes | Yes |
 | Deck | `deckNamesAndIds` | Needs the collection |  |
 | Deck | `getDecks` | Needs the collection |  |
-| Deck | `createDeck` | Needs the collection | Yes |
+| Deck | `createDeck` | Yes | Yes |
 | Deck | `changeDeck` | Needs the collection |  |
 | Deck | `deleteDecks` | Needs the collection |  |
 | Deck | `getDeckConfig` | Needs the collection |  |
@@ -65,10 +77,10 @@ until it does, those actions answer `unsupported action` too.
 | Deck | `removeDeckConfigId` | Needs the collection |  |
 | Deck | `getDeckStats` | Needs the collection |  |
 | Deck | `deckNameFromId` | Needs the collection |  |
-| Graphical | `guiBrowse` | Needs the collection | Yes |
+| Graphical | `guiBrowse` | Yes | Yes |
 | Graphical | `guiSelectCard` | Needs the collection |  |
 | Graphical | `guiSelectedNotes` | Needs the collection |  |
-| Graphical | `guiAddCards` | Needs the collection | Yes |
+| Graphical | `guiAddCards` | Yes | Yes |
 | Graphical | `guiEditNote` | Needs the collection |  |
 | Graphical | `guiAddNoteSetData` | Needs the collection |  |
 | Graphical | `guiCurrentCard` | Needs the collection |  |
@@ -86,7 +98,7 @@ until it does, those actions answer `unsupported action` too.
 | Graphical | `guiPlayAudio` | Needs the collection |  |
 | Graphical | `guiSelectNote` | Needs the collection |  |
 | Graphical | `guiReviewActive` | Needs the collection |  |
-| Media | `storeMediaFile` | Needs the collection | Yes |
+| Media | `storeMediaFile` | Yes | Yes |
 | Media | `retrieveMediaFile` | Needs the collection |  |
 | Media | `getMediaFilesNames` | Needs the collection |  |
 | Media | `getMediaDirPath` | Dropped: Kelma keeps media in its own storage, not a folder to drop files into |  |
@@ -102,15 +114,15 @@ until it does, those actions answer `unsupported action` too.
 | Miscellaneous | `exportPackage` | Needs the collection |  |
 | Miscellaneous | `importPackage` | Needs the collection |  |
 | Miscellaneous | `reloadCollection` | Dropped: rereads Anki's collection after another program changed it; Kelma's is never stale that way |  |
-| Model | `modelNames` | Needs the collection | Yes |
+| Model | `modelNames` | Yes | Yes |
 | Model | `modelNamesAndIds` | Needs the collection |  |
 | Model | `findModelsById` | Needs the collection |  |
 | Model | `findModelsByName` | Needs the collection |  |
-| Model | `modelFieldNames` | Needs the collection | Yes |
+| Model | `modelFieldNames` | Yes | Yes |
 | Model | `modelFieldDescriptions` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelFieldFonts` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelFieldsOnTemplates` | Needs the collection |  |
-| Model | `createModel` | Needs the collection | Yes |
+| Model | `createModel` | Yes | Yes |
 | Model | `modelTemplates` | Needs the collection |  |
 | Model | `modelStyling` | Needs the collection |  |
 | Model | `updateModelTemplates` | Needs the collection |  |
@@ -128,24 +140,24 @@ until it does, those actions answer `unsupported action` too.
 | Model | `modelFieldSetFontSize` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelFieldSetDescription` | Dropped: Anki editor settings that Kelma only carries through for export |  |
 | Model | `modelNameFromId` | Needs the collection |  |
-| Note | `addNote` | Needs the collection | Yes |
+| Note | `addNote` | Yes | Yes |
 | Note | `addNotes` | Needs the collection |  |
 | Note | `canAddNotes` | Needs the collection |  |
 | Note | `canAddNotesWithErrorDetail` | Needs the collection |  |
-| Note | `updateNoteFields` | Needs the collection | Yes |
+| Note | `updateNoteFields` | Yes | Yes |
 | Note | `updateNote` | Needs the collection |  |
 | Note | `updateNoteModel` | Dropped: Kelma can't move a note to another note type (dropped for 1.0) |  |
 | Note | `updateNoteTags` | Needs the collection |  |
 | Note | `getNoteTags` | Needs the collection |  |
-| Note | `addTags` | Needs the collection | Yes |
+| Note | `addTags` | Yes | Yes |
 | Note | `removeTags` | Needs the collection |  |
 | Note | `getTags` | Needs the collection |  |
 | Note | `clearUnusedTags` | Dropped: Kelma's tags exist only on notes, so none can be unused |  |
 | Note | `replaceTags` | Needs the collection |  |
 | Note | `replaceTagsInAllNotes` | Needs the collection |  |
-| Note | `findNotes` | Needs the collection | Yes |
-| Note | `notesInfo` | Needs the collection | Yes |
-| Note | `notesModTime` | Needs the collection | Yes |
+| Note | `findNotes` | Yes | Yes |
+| Note | `notesInfo` | Yes | Yes |
+| Note | `notesModTime` | Yes | Yes |
 | Note | `deleteNotes` | Needs the collection |  |
 | Note | `removeEmptyNotes` | Dropped: Kelma has no empty-cards tool |  |
 | Note | `canAddNote` | Needs the collection |  |
@@ -158,7 +170,7 @@ until it does, those actions answer `unsupported action` too.
 | Statistic | `getLatestReviewID` | Needs the collection |  |
 | Statistic | `insertReviews` | Needs the collection |  |
 
-4 of 107 legacy actions; 15 dropped.
+22 of 107 legacy actions; 15 dropped.
 
 ## API v1 methods
 

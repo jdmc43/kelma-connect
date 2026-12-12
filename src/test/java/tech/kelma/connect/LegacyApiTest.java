@@ -20,11 +20,16 @@ class LegacyApiTest {
     private Origins origins;
     private LegacyApi api;
     private final List<String> asked = new ArrayList<>();
+    /** The learner's answers, in turn; "Not now" once they run out. */
+    private final List<String> answers = new ArrayList<>();
 
     @BeforeEach
     void setUp() throws Exception {
         settings = Settings.load(dir.resolve("config.json"));
-        origins = new Origins(settings, asked::add);
+        origins = new Origins(settings, origin -> {
+            asked.add(origin);
+            return answers.isEmpty() ? Origins.NOT_NOW : answers.remove(0);
+        });
         api = new LegacyApi(settings, origins);
     }
 
@@ -113,24 +118,56 @@ class LegacyApiTest {
     }
 
     @Test
-    void permissionIsGrantedToProgramsAndAllowedOriginsAndWaitsForTheRest() throws Exception {
+    void permissionIsGrantedToProgramsAndAllowedOriginsAndTheLearnerDecidesTheRest() throws Exception {
         Map<String, Object> granted = new LinkedHashMap<>();
         granted.put("permission", "granted");
         granted.put("requireApikey", false);
         granted.put("version", 6);
         Object ask = Json.parse("{\"action\":\"requestPermission\",\"version\":6}");
-        assertEquals(envelope(granted, null), api.reply(ask, null));
+        Map<String, Object> denied = envelope(Map.of("permission", "denied"), null);
+        assertEquals(envelope(granted, null), api.reply(ask, null), "a program on this computer");
         assertEquals(envelope(granted, null), api.reply(ask, "http://localhost"));
-        assertEquals(envelope(Map.of("permission", "denied"), null), api.reply(ask, "chrome-extension://asbplayer"));
-        assertEquals(envelope(Map.of("permission", "denied"), null), api.reply(ask, "chrome-extension://asbplayer"));
-        assertEquals(List.of("chrome-extension://asbplayer"), asked, "the learner hears once");
-        settings.ignoreOriginList.add("https://never.example");
-        assertEquals(envelope(Map.of("permission", "denied"), null), api.reply(ask, "https://never.example"));
-        assertEquals(List.of("chrome-extension://asbplayer"), origins.waiting(), "an ignored origin doesn't wait");
-        origins.allowWaiting();
-        assertEquals(envelope(granted, null), api.reply(ask, "chrome-extension://asbplayer"));
-        assertEquals(List.of("http://localhost", "chrome-extension://asbplayer"),
-                Settings.load(dir.resolve("config.json")).webCorsOriginList, "kept in the settings");
+        assertEquals(List.of(), asked, "neither needs the learner");
+
+        assertEquals(denied, api.reply(ask, "chrome-extension://asbplayer"), "not now");
+        answers.add(Origins.ALLOW);
+        assertEquals(envelope(granted, null), api.reply(ask, "chrome-extension://asbplayer"), "asked again, allowed");
+        assertEquals(envelope(granted, null), api.reply(ask, "chrome-extension://asbplayer"), "and kept");
+        answers.add(Origins.NEVER);
+        assertEquals(denied, api.reply(ask, "https://never.example"));
+        assertEquals(denied, api.reply(ask, "https://never.example"), "never asked again");
+        assertEquals(List.of("chrome-extension://asbplayer", "chrome-extension://asbplayer", "https://never.example"),
+                asked);
+        Settings saved = Settings.load(dir.resolve("config.json"));
+        assertEquals(List.of("http://localhost", "chrome-extension://asbplayer"), saved.webCorsOriginList);
+        assertEquals(List.of("https://never.example"), saved.ignoreOriginList);
+    }
+
+    @Test
+    void manyRequestsFromOneOriginShareOneQuestion() throws Exception {
+        java.util.concurrent.CountDownLatch question = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger questions = new java.util.concurrent.atomic.AtomicInteger();
+        Origins waiting = new Origins(settings, origin -> {
+            questions.incrementAndGet();
+            try {
+                question.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return Origins.ALLOW;
+        });
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
+        List<java.util.concurrent.Future<Boolean>> answered = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            answered.add(pool.submit(() -> waiting.ask("chrome-extension://yomitan")));
+        }
+        Thread.sleep(200);
+        question.countDown();
+        for (java.util.concurrent.Future<Boolean> each : answered) {
+            assertEquals(true, each.get());
+        }
+        pool.shutdown();
+        assertEquals(1, questions.get(), "one dialog, one answer for all");
     }
 
     /** The actions dropped for 1.0 (docs/COMPATIBILITY.md) answer as Anki-Connect does for one it doesn't know. */
