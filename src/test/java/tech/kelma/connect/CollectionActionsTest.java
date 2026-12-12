@@ -20,6 +20,7 @@ class CollectionActionsTest {
     Path dir;
 
     private FakeKelma kelma;
+    private final FakeScreens screens = new FakeScreens();
     private LegacyApi api;
 
     @BeforeEach
@@ -27,7 +28,7 @@ class CollectionActionsTest {
         Settings settings = Settings.load(dir.resolve("config.json"));
         kelma = new FakeKelma();
         api = new LegacyApi(settings, new Origins(settings, origin -> Origins.NOT_NOW));
-        CollectionActions.registerAll(api, kelma, kelma);
+        CollectionActions.registerAll(api, kelma, screens);
         kelma.note("hund", "Hund", "dog", List.of("animals"));
     }
 
@@ -181,11 +182,11 @@ class CollectionActionsTest {
     @Test
     void browseAndAddOpenKelmasScreens() throws Exception {
         assertEquals(kelma.notes.get("hund").getCardIds(), result("guiBrowse", "{\"query\":\"deck:Japanese\"}"));
-        assertEquals(List.of("deck:Japanese"), kelma.browsed);
+        assertEquals(List.of("deck:Japanese"), screens.browsed);
         assertEquals(0L, ((Number) result("guiAddCards", "{\"note\":{\"deckName\":\"Japanese\",\"modelName\":\"Basic\","
                 + "\"fields\":{\"Front\":\"犬\"},\"tags\":[\"asbplayer\"]}}")).longValue());
         assertEquals(List.of(new KelmaNewNote("Japanese", 1L, Map.of("Front", "犬"), List.of("asbplayer"))),
-                kelma.addScreens);
+                screens.addScreens);
     }
 
     @Test
@@ -207,7 +208,7 @@ class CollectionActionsTest {
         // A fresh KelmaConnect (after a restart) still finds it.
         LegacyApi fresh = new LegacyApi(Settings.load(dir.resolve("config.json")), new Origins(
                 Settings.load(dir.resolve("config.json")), origin -> Origins.NOT_NOW));
-        CollectionActions.registerAll(fresh, kelma, kelma);
+        CollectionActions.registerAll(fresh, kelma, screens);
         Map<?, ?> again = (Map<?, ?>) fresh.reply(Json.parse("{\"action\":\"areSuspended\",\"version\":6,"
                 + "\"params\":{\"cards\":[" + number + "]}}"), null);
         assertEquals(List.of(false), again.get("result"));

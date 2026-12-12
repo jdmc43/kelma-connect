@@ -19,6 +19,7 @@ class MoreActionsTest {
     Path dir;
 
     private FakeKelma kelma;
+    private final FakeScreens screens = new FakeScreens();
     private LegacyApi api;
     private long hund;
     private long hundCard;
@@ -28,7 +29,7 @@ class MoreActionsTest {
         Settings settings = Settings.load(dir.resolve("config.json"));
         kelma = new FakeKelma();
         api = new LegacyApi(settings, new Origins(settings, origin -> Origins.NOT_NOW));
-        CollectionActions.registerAll(api, kelma, kelma);
+        CollectionActions.registerAll(api, kelma, screens);
         kelma.note("hund", "Hund", "dog", List.of("animals", "German"));
         kelma.note("katze", "Katze", "cat", List.of("animals"));
         hund = Ids.of("hund");
