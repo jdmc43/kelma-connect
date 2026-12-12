@@ -54,6 +54,11 @@ final class Lookups {
         return guids(noteIds).stream().filter(Objects::nonNull).toList();
     }
 
+    /** The cards a Browse search finds, in Browse's order, by the numbers clients know them by. */
+    List<Long> foundCards(String query) {
+        return cardNumbers(collection.searchCards(query(query)));
+    }
+
     long noteNumber(String guid) {
         return ids.note(guid);
     }

@@ -1,10 +1,12 @@
 package tech.kelma.connect;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import tech.kelma.plugin.KelmaCardInfo;
 import tech.kelma.plugin.KelmaNextReview;
+import tech.kelma.plugin.KelmaNote;
 import tech.kelma.plugin.KelmaRenderedCard;
 
 /**
@@ -16,6 +18,50 @@ final class CardRecords {
     private static final long DAY_MILLIS = 86_400_000L;
 
     private CardRecords() {
+    }
+
+    /**
+     * {@code cardsInfo}'s records for clients' card numbers, in order ({} for a card that's gone). With [wanted],
+     * just those keys; the rendered sides and next intervals are worked out only when wanted.
+     */
+    static List<Map<String, Object>> info(Lookups lookups, List<Long> numbers, List<Object> wanted) {
+        Map<Long, KelmaCardInfo> cards = lookups.cardsByNumber(numbers);
+        Map<String, KelmaNote> notes = lookups.notesByGuid(cards.values().stream().map(KelmaCardInfo::getNoteGuid)
+                .toList());
+        Map<Long, String> modelNames = lookups.modelNames();
+        boolean sides = wanted == null || wanted.contains("question") || wanted.contains("answer")
+                || wanted.contains("css");
+        boolean next = wanted == null || wanted.contains("nextReviews");
+        List<Map<String, Object>> records = new ArrayList<>();
+        for (long number : numbers) {
+            KelmaCardInfo card = cards.get(number);
+            KelmaNote note = card == null ? null : notes.get(card.getNoteGuid());
+            if (note == null) {
+                records.add(Map.of());
+                continue;
+            }
+            Map<String, Object> record = of(card, number, modelNames.getOrDefault(note.getNoteTypeId(), ""),
+                    lookups.noteNumber(note.getGuid()), fields(note),
+                    sides ? lookups.collection.render(card.getId()) : null,
+                    next ? lookups.collection.nextReviews(card.getId()) : null);
+            if (wanted != null) {
+                record.keySet().retainAll(wanted);
+            }
+            records.add(record);
+        }
+        return records;
+    }
+
+    /** {@code {"Front": {"value": "...", "order": 0}, ...}}, in the note type's order. */
+    static Map<String, Object> fields(KelmaNote note) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        for (Map.Entry<String, String> field : note.getFields().entrySet()) {
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("value", field.getValue());
+            value.put("order", fields.size());
+            fields.put(field.getKey(), value);
+        }
+        return fields;
     }
 
     /** [rendered] and [next] are null when the request didn't ask for them (they take Kelma some work). */

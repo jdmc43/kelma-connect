@@ -10,7 +10,7 @@ a name it doesn't know (`unsupported action`, or JSON-RPC's unknown method), and
 don't list them. Where an action that stays carries Anki-only fields, such as ease in card information or Anki's
 deck-option settings, the reply leaves those fields out.
 
-The collection actions use Kelma Review's plugin collection API (Kelma Review PRs #130, #132 and #133) and
+The collection actions use Kelma Review's plugin collection API (Kelma Review PRs #130, #132, #133 and #134) and
 Browse's Anki search syntax (#131). Those not done yet answer `unsupported action`, as Anki-Connect does for an
 action it doesn't know.
 
@@ -41,6 +41,13 @@ Where KelmaConnect differs from Anki-Connect so far:
   `modelTemplateRemove` and `modelTemplateReposition` aren't answered yet.
 - **`getNumCardsReviewedToday`, `getNumCardsReviewedByDay`:** answers by the learner's study day; Reset Card and
   Set Due Date aren't answers.
+- **Graphical actions** are carried out by Kelma's own screens. Anki's Card Browser is Kelma's Browse; its
+  selection is one card. `guiEditNote` opens Browse with the note's first card selected, where Kelma edits notes.
+  `guiDeckOverview` on a phone (which has no overview) studies the deck. `guiUndo` is the reviewer's Undo, which
+  asks first when the learner chose so; elsewhere it answers false. `guiShowQuestion`, `guiShowAnswer` and
+  `guiAnswerCard` return once the reviewer shows the result (or after two seconds). `guiCurrentCard` is
+  `cardsInfo`'s record for the card, with `template` and `buttons` (always 1 to 4). `guiExitAnki` replies first,
+  then quits Kelma Review.
 - **`notesInfo`:** `profile` is "Kelma" until accounts arrive with part B.
 - **Media:** a file whose name the collection already uses for other content is stored under a new name, which the
   reply (and a note's reference) uses; Kelma doesn't overwrite media, so `deleteExisting: true` does the same.
@@ -98,26 +105,26 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Deck | `getDeckStats` | Yes |  |
 | Deck | `deckNameFromId` | Yes |  |
 | Graphical | `guiBrowse` | Yes | Yes |
-| Graphical | `guiSelectCard` | Needs the collection |  |
-| Graphical | `guiSelectedNotes` | Needs the collection |  |
+| Graphical | `guiSelectCard` | Yes |  |
+| Graphical | `guiSelectedNotes` | Yes |  |
 | Graphical | `guiAddCards` | Yes | Yes |
-| Graphical | `guiEditNote` | Needs the collection |  |
-| Graphical | `guiAddNoteSetData` | Needs the collection |  |
-| Graphical | `guiCurrentCard` | Needs the collection |  |
-| Graphical | `guiStartCardTimer` | Needs the collection |  |
-| Graphical | `guiShowQuestion` | Needs the collection |  |
-| Graphical | `guiShowAnswer` | Needs the collection |  |
-| Graphical | `guiAnswerCard` | Needs the collection |  |
-| Graphical | `guiUndo` | Needs the collection |  |
-| Graphical | `guiDeckOverview` | Needs the collection |  |
-| Graphical | `guiDeckBrowser` | Needs the collection |  |
-| Graphical | `guiDeckReview` | Needs the collection |  |
-| Graphical | `guiImportFile` | Needs the collection |  |
-| Graphical | `guiExitAnki` | Needs the collection |  |
+| Graphical | `guiEditNote` | Yes |  |
+| Graphical | `guiAddNoteSetData` | Yes |  |
+| Graphical | `guiCurrentCard` | Yes |  |
+| Graphical | `guiStartCardTimer` | Yes |  |
+| Graphical | `guiShowQuestion` | Yes |  |
+| Graphical | `guiShowAnswer` | Yes |  |
+| Graphical | `guiAnswerCard` | Yes |  |
+| Graphical | `guiUndo` | Yes |  |
+| Graphical | `guiDeckOverview` | Yes |  |
+| Graphical | `guiDeckBrowser` | Yes |  |
+| Graphical | `guiDeckReview` | Yes |  |
+| Graphical | `guiImportFile` | Yes |  |
+| Graphical | `guiExitAnki` | Yes |  |
 | Graphical | `guiCheckDatabase` | Dropped: Kelma has no Check Database |  |
-| Graphical | `guiPlayAudio` | Needs the collection |  |
-| Graphical | `guiSelectNote` | Needs the collection |  |
-| Graphical | `guiReviewActive` | Needs the collection |  |
+| Graphical | `guiPlayAudio` | Yes |  |
+| Graphical | `guiSelectNote` | Yes |  |
+| Graphical | `guiReviewActive` | Yes |  |
 | Media | `storeMediaFile` | Yes | Yes |
 | Media | `retrieveMediaFile` | Yes |  |
 | Media | `getMediaFilesNames` | Yes |  |
@@ -190,7 +197,7 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Statistic | `getLatestReviewID` | Yes |  |
 | Statistic | `insertReviews` | Needs the collection |  |
 
-78 of 107 legacy actions; 15 dropped.
+96 of 107 legacy actions; 15 dropped.
 
 ## API v1 methods
 
