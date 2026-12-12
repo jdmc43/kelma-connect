@@ -6,7 +6,7 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
 
 ## Status
 
-**0.4** answers 78 of the 107 legacy actions 1.0 will have, with Anki-Connect's parameters, results and error words:
+**0.5** answers 96 of the 107 legacy actions 1.0 will have, with Anki-Connect's parameters, results and error words:
 - everything asbplayer uses;
 - notes: adding one or many (with the duplicate check and audio, video and pictures), checking whether they can
   be added, updating fields and tags, tags across the collection, deleting;
@@ -15,10 +15,11 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
 - decks: names and ids, today's counts, moving cards, deleting, and their options groups (Kelma's presets);
 - note types: names, ids, templates, styling, fields on templates; changing templates, styling and fields;
 - review history, cards reviewed each day, and reading media;
-- `guiBrowse` and `guiAddCards`, which open Kelma's Browse and Add screens;
+- Kelma's screens: Browse and its selection, the Add screen, the deck list and overview, the reviewer's controls
+  (show the answer, answer, undo, replay audio), importing a file, and quitting;
 - the protocol, with `version`, `requestPermission` (Kelma asks you in a dialog), `apiReflect` and `multi`.
 
-It needs Kelma Review with its plugin collection API (parts A, B1 and B2) and Anki search syntax (the release after
+It needs Kelma Review with its plugin collection API (parts A, B1, B2 and B3a) and Anki search syntax (the release after
 1.0.32). Where it differs from Anki-Connect is in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 **1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma

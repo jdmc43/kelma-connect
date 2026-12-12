@@ -21,22 +21,19 @@ import tech.kelma.plugin.KelmaPluginException;
 import tech.kelma.plugin.KelmaPreset;
 import tech.kelma.plugin.KelmaRenderedCard;
 import tech.kelma.plugin.KelmaReview;
-import tech.kelma.plugin.KelmaScreens;
 import tech.kelma.plugin.KelmaTemplate;
 
 /**
  * Kelma Review's collection and screens, in memory, for testing KelmaConnect's actions: what Kelma would hold and
  * do, with its search left to the test ([search]) since Kelma's own search is tested in Kelma Review.
  */
-final class FakeKelma implements KelmaCollection, KelmaScreens {
+final class FakeKelma implements KelmaCollection {
     final Map<String, KelmaNote> notes = new LinkedHashMap<>();
     final Map<Long, KelmaCardInfo> cards = new LinkedHashMap<>();
     final List<KelmaNoteType> noteTypes = new ArrayList<>();
     final List<String> decks = new ArrayList<>(List.of("Default", "Japanese"));
     final Map<String, byte[]> media = new LinkedHashMap<>();
     final List<String> searches = new ArrayList<>();
-    final List<String> browsed = new ArrayList<>();
-    final List<KelmaNewNote> addScreens = new ArrayList<>();
     final List<KelmaReview> history = new ArrayList<>();
     long now = 1_700_000_500_000L;
     Function<String, List<String>> search = query -> new ArrayList<>(notes.keySet());
@@ -192,16 +189,6 @@ final class FakeKelma implements KelmaCollection, KelmaScreens {
         String stored = taken ? "2-" + name : name;
         media.put(stored, bytes);
         return stored;
-    }
-
-    @Override
-    public void browse(String query) {
-        browsed.add(query);
-    }
-
-    @Override
-    public void add(KelmaNewNote note) {
-        addScreens.add(note);
     }
 
     /** The card with some of its state changed. */
