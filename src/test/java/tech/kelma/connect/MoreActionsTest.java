@@ -29,7 +29,7 @@ class MoreActionsTest {
         Settings settings = Settings.load(dir.resolve("config.json"));
         kelma = new FakeKelma();
         api = new LegacyApi(settings, new Origins(settings, origin -> Origins.NOT_NOW));
-        CollectionActions.registerAll(api, kelma, screens);
+        CollectionActions.registerAll(api, kelma, screens, new FakeAccounts());
         kelma.note("hund", "Hund", "dog", List.of("animals", "German"));
         kelma.note("katze", "Katze", "cat", List.of("animals"));
         hund = Ids.of("hund");

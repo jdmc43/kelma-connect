@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import tech.kelma.plugin.KelmaAccounts;
 import tech.kelma.plugin.KelmaCardInfo;
 import tech.kelma.plugin.KelmaCollection;
 import tech.kelma.plugin.KelmaDeck;
@@ -23,17 +25,21 @@ final class CollectionActions {
     private final Lookups lookups;
     private final KelmaCollection collection;
     private final Ids ids;
+    private final Supplier<String> profile;
 
-    CollectionActions(Lookups lookups) {
+    /** [profile] names the open profile, as {@code notesInfo} gives it. */
+    CollectionActions(Lookups lookups, Supplier<String> profile) {
         this.lookups = lookups;
         this.collection = lookups.collection;
         this.ids = lookups.ids;
+        this.profile = profile;
     }
 
-    /** Every action KelmaConnect answers with Kelma's collection and screens, on [api]. */
-    static void registerAll(LegacyApi api, KelmaCollection collection, KelmaScreens screens) {
+    /** Every action KelmaConnect answers with Kelma's collection, screens and accounts, on [api]. */
+    static void registerAll(LegacyApi api, KelmaCollection collection, KelmaScreens screens, KelmaAccounts accounts) {
         Lookups lookups = new Lookups(collection, new Ids());
-        new CollectionActions(lookups).registerInto(api);
+        AccountActions profiles = new AccountActions(lookups, accounts);
+        new CollectionActions(lookups, profiles::activeProfile).registerInto(api);
         new NoteActions(lookups).registerInto(api);
         new CardActions(lookups).registerInto(api);
         new ModelActions(lookups).registerInto(api);
@@ -41,6 +47,7 @@ final class CollectionActions {
         new DeckConfigActions(lookups).registerInto(api);
         new ModelEditActions(lookups).registerInto(api);
         new GuiActions(lookups, screens).registerInto(api);
+        profiles.registerInto(api);
     }
 
     void registerInto(LegacyApi api) {
@@ -141,6 +148,7 @@ final class CollectionActions {
         Map<String, KelmaNote> notes = lookups.notesByGuid(guids);
         Map<Long, String> modelNames = lookups.modelNames();
         List<Map<String, Object>> records = new ArrayList<>();
+        String profileName = profile.get();
         for (String guid : guids) {
             KelmaNote note = guid == null ? null : notes.get(guid);
             if (note == null) {
@@ -149,7 +157,7 @@ final class CollectionActions {
             }
             Map<String, Object> record = new LinkedHashMap<>();
             record.put("noteId", ids.note(note.getGuid()));
-            record.put("profile", "Kelma");
+            record.put("profile", profileName);
             record.put("tags", note.getTags());
             record.put("fields", CardRecords.fields(note));
             record.put("modelName", modelNames.getOrDefault(note.getNoteTypeId(), ""));
