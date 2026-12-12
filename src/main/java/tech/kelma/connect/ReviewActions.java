@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 import tech.kelma.plugin.KelmaCardInfo;
 import tech.kelma.plugin.KelmaReview;
 
-/** Anki-Connect's review history and media reading. Ease (Anki's {@code factor}) has no place in Kelma. */
+/** Anki-Connect's review history and counts, and media reading. Ease (Anki's {@code factor}) has no place in Kelma. */
 final class ReviewActions {
     private static final List<String> KINDS = List.of("learning", "review", "relearning", "early", "manual");
 
@@ -24,6 +24,10 @@ final class ReviewActions {
                 cardReviews(params.text("deck"), Params.integer(params.raw("startID"), "startID"))));
         api.register("getReviewsOfCards", (params, call) -> Lookups.kelma(() -> reviewsOfCards(params.ids("cards"))));
         api.register("getLatestReviewID", (params, call) -> Lookups.kelma(() -> latestReviewId(params.text("deck"))));
+        api.register("getNumCardsReviewedToday", (params, call) -> Lookups.kelma(lookups.collection::reviewedToday));
+        api.register("getNumCardsReviewedByDay", (params, call) -> Lookups.kelma(() ->
+                lookups.collection.reviewedByDay().entrySet().stream()
+                        .map(day -> List.<Object>of(day.getKey(), day.getValue())).toList()));
         api.register("retrieveMediaFile", (params, call) -> Lookups.kelma(() -> {
             byte[] bytes = lookups.collection.readMedia(params.text("filename"));
             return bytes == null ? (Object) false : Base64.getEncoder().encodeToString(bytes);
