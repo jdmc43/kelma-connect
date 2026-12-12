@@ -47,7 +47,8 @@ class LegacyApiTest {
         assertEquals(envelope(null, "unsupported action"), reply("{\"action\":\"nothing\"}"));
         assertEquals(envelope(null, "params must be an object"),
                 reply("{\"action\":\"version\",\"version\":6,\"params\":\"x\"}"));
-        assertEquals(envelope(null, "version must be a whole number"), reply("{\"action\":\"version\",\"version\":6.5}"));
+        assertEquals(envelope(null, "version must be a whole number"),
+                reply("{\"action\":\"version\",\"version\":6.5}"));
     }
 
     @Test
@@ -78,14 +79,16 @@ class LegacyApiTest {
 
     @Test
     void multiRunsEachRequestWithItsOwnVersionAndKeyAndCarriesOn() throws Exception {
-        assertEquals(envelope(List.of(6, envelope(6, null), envelope(null, "unsupported action"), envelope(6, null)), null),
+        List<Object> replies = List.of(6, envelope(6, null), envelope(null, "unsupported action"), envelope(6, null));
+        assertEquals(envelope(replies, null),
                 reply("{\"action\":\"multi\",\"version\":6,\"params\":{\"actions\":[{\"action\":\"version\"},"
                         + "{\"action\":\"version\",\"version\":6},{\"action\":\"nope\",\"version\":6},"
                         + "{\"action\":\"version\",\"version\":\"6\"}]}}"));
         settings.apiKey = "secret";
         assertEquals(envelope(List.of(envelope(null, "valid api key must be provided"), envelope(6, null)), null),
                 reply("{\"action\":\"multi\",\"version\":6,\"key\":\"secret\",\"params\":{\"actions\":["
-                        + "{\"action\":\"version\",\"version\":6},{\"action\":\"version\",\"version\":6,\"key\":\"secret\"}]}}"));
+                        + "{\"action\":\"version\",\"version\":6},"
+                        + "{\"action\":\"version\",\"version\":6,\"key\":\"secret\"}]}}"));
         assertEquals(envelope(null, "actions must be an array of requests"),
                 reply("{\"action\":\"multi\",\"version\":6,\"key\":\"secret\",\"params\":{\"actions\":{}}}"));
     }
@@ -128,5 +131,19 @@ class LegacyApiTest {
         assertEquals(envelope(granted, null), api.reply(ask, "chrome-extension://asbplayer"));
         assertEquals(List.of("http://localhost", "chrome-extension://asbplayer"),
                 Settings.load(dir.resolve("config.json")).webCorsOriginList, "kept in the settings");
+    }
+
+    /** The actions dropped for 1.0 (docs/COMPATIBILITY.md) answer as Anki-Connect does for one it doesn't know. */
+    @Test
+    void theActionsThatOnlyMakeSenseInAnkiAreUnsupported() throws Exception {
+        List<String> dropped = List.of(
+                "clearUnusedTags", "getCollectionStatsHTML", "getEaseFactors", "getMediaDirPath", "guiCheckDatabase",
+                "modelFieldDescriptions", "modelFieldFonts", "modelFieldSetDescription", "modelFieldSetFont",
+                "modelFieldSetFontSize", "reloadCollection", "removeEmptyNotes", "setEaseFactors",
+                "setSpecificValueOfCard", "updateNoteModel");
+        for (String action : dropped) {
+            assertEquals(envelope(null, "unsupported action"),
+                    reply("{\"action\":\"" + action + "\",\"version\":6}"), action);
+        }
     }
 }

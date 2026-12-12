@@ -15,6 +15,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** KelmaConnect over HTTP, as asbplayer (a browser extension) and desktop programs reach it. */
 class HttpTransportTest {
+    private static final String VERSION_REQUEST = "{\"action\":\"version\",\"version\":6}";
+    private static final String VERSION_6 = "{\"result\": 6, \"error\": null}";
+
     @TempDir
     Path dir;
 
@@ -38,7 +41,8 @@ class HttpTransportTest {
 
     private HttpResponse<String> send(String method, String body, String origin) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + transport.port() + "/"))
-                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
+                .method(method, body == null
+                        ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
                 .header("Content-Type", "application/json");
         if (origin != null) {
             request.header("Origin", origin);
@@ -52,9 +56,10 @@ class HttpTransportTest {
         assertEquals(200, post.statusCode());
         assertEquals("{\"result\": 6, \"error\": null}", post.body());
         assertTrue(post.headers().firstValue("Content-Type").orElse("").startsWith("application/json"));
-        assertEquals("{\"result\": 6, \"error\": null}", send("GET", "{\"action\":\"version\",\"version\":6}", null).body());
+        assertEquals(VERSION_6, send("GET", VERSION_REQUEST, null).body());
         assertEquals("6", send("POST", "{\"action\":\"version\"}", null).body());
-        assertTrue(send("POST", "not json", null).body().startsWith("{\"result\": null, \"error\": \"The request isn't JSON"));
+        assertTrue(send("POST", "not json", null).body()
+                .startsWith("{\"result\": null, \"error\": \"The request isn't JSON"));
         assertEquals(405, send("PUT", "{}", null).statusCode());
     }
 
@@ -74,8 +79,9 @@ class HttpTransportTest {
                 send("POST", "{\"action\":\"requestPermission\",\"version\":6}", extension).body());
 
         origins.allowWaiting();
-        assertEquals("{\"result\": 6, \"error\": null}", send("POST", "{\"action\":\"version\",\"version\":6}", extension).body());
-        assertEquals("{\"result\": {\"permission\": \"granted\", \"requireApikey\": false, \"version\": 6}, \"error\": null}",
+        assertEquals(VERSION_6, send("POST", VERSION_REQUEST, extension).body());
+        assertEquals("{\"result\": {\"permission\": \"granted\", \"requireApikey\": false, \"version\": 6}, "
+                + "\"error\": null}",
                 send("POST", "{\"action\":\"requestPermission\",\"version\":6}", extension).body());
     }
 
