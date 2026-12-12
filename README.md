@@ -20,8 +20,8 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
   (show the answer, answer, undo, replay audio), importing a file, and quitting;
 - the protocol, with `version`, `requestPermission` (Kelma asks you in a dialog), `apiReflect` and `multi`.
 
-It needs Kelma Review with its plugin collection API (parts A, B1, B2, B3a and B3b) and Anki search syntax (the
-release after 1.0.32). Where it differs from Anki-Connect is in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+It needs **Kelma Review 1.0.33 or later** for Mac, Windows or Linux. Where it differs from Anki-Connect is in
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 **1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma
 Review (107 actions and 87 methods), as Anki-Connect's guides describe them. Those that only make sense inside Anki
@@ -31,8 +31,8 @@ type. [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) tracks each one, starting w
 
 ## Install
 
-1. Download `kelma-connect-<version>.jar` from the [plugins page](https://kelmareview.net/plugins) or this
-   repository's releases.
+1. Download `kelma-connect-<version>.jar` from this repository's
+   [releases](https://github.com/jdmc43/kelma-connect/releases).
 2. In Kelma Review for Mac, Windows or Linux, open **Options**, then **Plugins**, and choose **Install plugin (.jar)**.
 
 Anki-Connect uses the same port. If Anki is open with Anki-Connect, close it, or give KelmaConnect another port
