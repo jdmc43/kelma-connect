@@ -4,11 +4,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import tech.kelma.plugin.KelmaCardInfo;
+import tech.kelma.plugin.KelmaNextReview;
+import tech.kelma.plugin.KelmaRenderedCard;
 
 /**
  * A card as Anki-Connect's {@code cardsInfo} shows one. Kelma's phase becomes Anki's card type and queue numbers;
- * {@code factor} (ease) is left out, as Kelma schedules with FSRS only. The rendered {@code question}, {@code answer}
- * and {@code css}, and {@code nextReviews}, come with Kelma Review's next plugin API part; until then they are empty.
+ * {@code factor} (ease) is left out, as Kelma schedules with FSRS only. The {@code answer} is Anki's whole answer side:
+ * the question, Anki's {@code <hr id=answer>}, then what Kelma's reviewer shows below it.
  */
 final class CardRecords {
     private static final long DAY_MILLIS = 86_400_000L;
@@ -16,18 +18,20 @@ final class CardRecords {
     private CardRecords() {
     }
 
+    /** [rendered] and [next] are null when the request didn't ask for them (they take Kelma some work). */
     static Map<String, Object> of(KelmaCardInfo card, long cardNumber, String modelName, long noteId,
-            Map<String, Object> fields) {
+            Map<String, Object> fields, KelmaRenderedCard rendered, List<KelmaNextReview> next) {
         Map<String, Object> record = new LinkedHashMap<>();
         record.put("cardId", cardNumber);
         record.put("fields", fields);
         record.put("fieldOrder", card.getTemplate());
-        record.put("question", "");
-        record.put("answer", "");
+        record.put("question", rendered == null ? "" : rendered.getQuestion());
+        record.put("answer",
+                rendered == null ? "" : rendered.getQuestion() + "\n\n<hr id=answer>\n\n" + rendered.getAnswer());
         record.put("modelName", modelName);
         record.put("ord", card.getTemplate());
         record.put("deckName", card.getDeck());
-        record.put("css", "");
+        record.put("css", rendered == null ? "" : rendered.getCss());
         record.put("interval", card.getIntervalDays());
         record.put("note", noteId);
         record.put("type", type(card.getPhase()));
@@ -37,9 +41,33 @@ final class CardRecords {
         record.put("lapses", card.getLapses());
         record.put("left", 0);
         record.put("mod", card.getModifiedAtMillis() / 1000);
-        record.put("nextReviews", List.of());
+        record.put("nextReviews", next == null ? List.of() : next.stream().map(CardRecords::label).toList());
         record.put("flags", card.getFlag());
         return record;
+    }
+
+    /** An answer button's label as Anki writes it: <1m, 10m, 3h, 4d, 1.5mo, 2.1y. */
+    static String label(KelmaNextReview next) {
+        if (next.getIntervalDays() > 0) {
+            int days = next.getIntervalDays();
+            if (days < 30) {
+                return days + "d";
+            }
+            return days < 365 ? oneDecimal(days / 30.0) + "mo" : oneDecimal(days / 365.0) + "y";
+        }
+        long seconds = Math.max(0, (next.getDueAtMillis() - System.currentTimeMillis()) / 1000);
+        if (seconds < 60) {
+            return "<1m";
+        }
+        if (seconds < 3600) {
+            return Math.round(seconds / 60.0) + "m";
+        }
+        return seconds < 86_400 ? oneDecimal(seconds / 3600.0) + "h" : Math.round(seconds / 86_400.0) + "d";
+    }
+
+    private static String oneDecimal(double value) {
+        String text = String.format(java.util.Locale.ROOT, "%.1f", value);
+        return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
     }
 
     /** Anki's card type: 0 new, 1 learning, 2 review, 3 relearning. */

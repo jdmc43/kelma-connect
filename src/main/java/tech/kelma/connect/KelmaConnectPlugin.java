@@ -35,7 +35,7 @@ public final class KelmaConnectPlugin implements KelmaPlugin {
                         + "know this app.",
                 List.of(Origins.ALLOW, Origins.NOT_NOW, Origins.NEVER)));
         LegacyApi legacy = new LegacyApi(settings, origins);
-        new CollectionActions(context.getCollection(), context.getScreens(), new Ids()).registerInto(legacy);
+        CollectionActions.registerAll(legacy, context.getCollection(), context.getScreens());
         transport = new HttpTransport(settings, origins, legacy);
         try {
             transport.start();

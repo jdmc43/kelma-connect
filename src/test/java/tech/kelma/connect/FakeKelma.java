@@ -13,7 +13,10 @@ import tech.kelma.plugin.KelmaNewNote;
 import tech.kelma.plugin.KelmaNewNoteType;
 import tech.kelma.plugin.KelmaNote;
 import tech.kelma.plugin.KelmaNoteType;
+import tech.kelma.plugin.KelmaNextReview;
 import tech.kelma.plugin.KelmaPluginException;
+import tech.kelma.plugin.KelmaRenderedCard;
+import tech.kelma.plugin.KelmaReview;
 import tech.kelma.plugin.KelmaScreens;
 import tech.kelma.plugin.KelmaTemplate;
 
@@ -30,6 +33,8 @@ final class FakeKelma implements KelmaCollection, KelmaScreens {
     final List<String> searches = new ArrayList<>();
     final List<String> browsed = new ArrayList<>();
     final List<KelmaNewNote> addScreens = new ArrayList<>();
+    final List<KelmaReview> history = new ArrayList<>();
+    long now = 1_700_000_500_000L;
     Function<String, List<String>> search = query -> new ArrayList<>(notes.keySet());
     private long nextCard = 1001;
 
@@ -147,10 +152,18 @@ final class FakeKelma implements KelmaCollection, KelmaScreens {
 
     @Override
     public void moveCards(List<Long> ids, String deck) {
+        for (long id : ids) {
+            KelmaCardInfo card = cards.get(id);
+            cards.put(id, new KelmaCardInfo(id, card.getNoteGuid(), deck, card.getTemplate(), card.getPhase(),
+                    card.getSuspended(), card.getBuried(), card.getFlag(), card.getDueAtMillis(),
+                    card.getIntervalDays(), card.getStability(), card.getDifficulty(), card.getReviews(),
+                    card.getLapses(), now));
+        }
     }
 
     @Override
     public void setSuspended(List<Long> ids, boolean suspended) {
+        ids.forEach(id -> change(id, null, suspended, null, null, null, null));
     }
 
     @Override
@@ -185,5 +198,75 @@ final class FakeKelma implements KelmaCollection, KelmaScreens {
     @Override
     public void add(KelmaNewNote note) {
         addScreens.add(note);
+    }
+
+    /** The card with some of its state changed. */
+    private void change(long id, String phase, Boolean suspended, Boolean buried, Integer flag, Long due,
+            Integer interval) {
+        KelmaCardInfo card = cards.get(id);
+        cards.put(id, new KelmaCardInfo(id, card.getNoteGuid(), card.getDeck(), card.getTemplate(),
+                phase == null ? card.getPhase() : phase, suspended == null ? card.getSuspended() : suspended,
+                buried == null ? card.getBuried() : buried, flag == null ? card.getFlag() : flag,
+                due == null ? card.getDueAtMillis() : due, interval == null ? card.getIntervalDays() : interval,
+                card.getStability(), card.getDifficulty(), card.getReviews(), card.getLapses(), now));
+    }
+
+    @Override
+    public KelmaRenderedCard render(long cardId) {
+        KelmaCardInfo card = cards.get(cardId);
+        if (card == null) {
+            return null;
+        }
+        Map<String, String> fields = notes.get(card.getNoteGuid()).getFields();
+        return new KelmaRenderedCard(fields.get("Front"), fields.get("Back"), ".card {}");
+    }
+
+    @Override
+    public List<KelmaNextReview> nextReviews(long cardId) {
+        return List.of(new KelmaNextReview(1, now + 60_000, 0), new KelmaNextReview(2, now + 600_000, 0),
+                new KelmaNextReview(3, now + 86_400_000, 1), new KelmaNextReview(4, now + 4 * 86_400_000L, 4));
+    }
+
+    @Override
+    public List<KelmaReview> reviews(List<Long> cardIds) {
+        return history.stream().filter(review -> cardIds.contains(review.getCardId())).toList();
+    }
+
+    @Override
+    public List<KelmaReview> reviewsSince(long afterMillis) {
+        return history.stream().filter(review -> review.getId() > afterMillis).toList();
+    }
+
+    @Override
+    public void answer(long cardId, int answer, long takenMillis) {
+        int interval = answer == 1 ? 0 : answer * 2;
+        history.add(new KelmaReview(++now, cardId, answer, takenMillis, interval, cards.get(cardId).getIntervalDays(),
+                "review"));
+        change(cardId, answer == 1 ? "relearning" : "review", null, null, null, now + interval * 86_400_000L, interval);
+    }
+
+    @Override
+    public void reset(List<Long> ids) {
+        ids.forEach(id -> change(id, "new", null, null, null, null, 0));
+    }
+
+    @Override
+    public void setDueDate(List<Long> ids, int daysFromToday) {
+        ids.forEach(id -> change(id, null, null, null, null, now + daysFromToday * 86_400_000L, null));
+    }
+
+    @Override
+    public void setFlag(List<Long> ids, int flag) {
+        ids.forEach(id -> change(id, null, null, null, flag, null, null));
+    }
+
+    @Override
+    public void setBuried(List<Long> ids, boolean buried) {
+        ids.forEach(id -> change(id, null, null, buried, null, null, null));
+    }
+
+    @Override
+    public void deleteDeck(String name) {
+        decks.removeIf(name::equalsIgnoreCase);
     }
 }

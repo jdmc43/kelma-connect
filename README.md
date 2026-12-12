@@ -6,17 +6,19 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
 
 ## Status
 
-**0.2** answers the actions asbplayer uses, with Anki-Connect's parameters, results and error words:
-- decks and note types: `deckNames`, `createDeck`, `modelNames`, `modelFieldNames`, `createModel`;
-- notes and cards: `findNotes`, `findCards`, `notesInfo`, `cardsInfo`, `notesModTime`, `cardsModTime`,
-  `areSuspended`, `addNote` (with its duplicate check and audio, video and pictures), `updateNoteFields`, `addTags`;
-- `storeMediaFile`;
+**0.3** answers 62 of the 107 legacy actions 1.0 will have, with Anki-Connect's parameters, results and error words:
+- everything asbplayer uses;
+- notes: adding one or many (with the duplicate check and audio, video and pictures), checking whether they can
+  be added, updating fields and tags, tags across the collection, deleting;
+- cards: information (rendered, with the next intervals), suspending, due checks, intervals, answering,
+  relearning, forgetting, due dates;
+- decks: names and ids, moving cards, deleting; note types: names, ids, templates, styling, fields on templates;
+- review history, and reading media;
 - `guiBrowse` and `guiAddCards`, which open Kelma's Browse and Add screens;
 - the protocol, with `version`, `requestPermission` (Kelma asks you in a dialog), `apiReflect` and `multi`.
 
-It needs Kelma Review with its plugin collection API and Anki search syntax (the release after 1.0.32). Searches are
-Anki's, read by Kelma's Browse. Where it differs from Anki-Connect is in
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+It needs Kelma Review with its plugin collection API (parts A and B1) and Anki search syntax (the release after
+1.0.32). Where it differs from Anki-Connect is in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 **1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma
 Review (107 actions and 87 methods), as Anki-Connect's guides describe them. Those that only make sense inside Anki
