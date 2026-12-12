@@ -9,12 +9,16 @@ import tech.kelma.plugin.KelmaAddedNote;
 import tech.kelma.plugin.KelmaCardInfo;
 import tech.kelma.plugin.KelmaCollection;
 import tech.kelma.plugin.KelmaDeck;
+import tech.kelma.plugin.KelmaDeckCounts;
+import tech.kelma.plugin.KelmaDeckOptions;
 import tech.kelma.plugin.KelmaNewNote;
 import tech.kelma.plugin.KelmaNewNoteType;
+import tech.kelma.plugin.KelmaNextReview;
 import tech.kelma.plugin.KelmaNote;
 import tech.kelma.plugin.KelmaNoteType;
-import tech.kelma.plugin.KelmaNextReview;
+import tech.kelma.plugin.KelmaNoteTypeEdit;
 import tech.kelma.plugin.KelmaPluginException;
+import tech.kelma.plugin.KelmaPreset;
 import tech.kelma.plugin.KelmaRenderedCard;
 import tech.kelma.plugin.KelmaReview;
 import tech.kelma.plugin.KelmaScreens;
@@ -84,7 +88,7 @@ final class FakeKelma implements KelmaCollection, KelmaScreens {
 
     @Override
     public List<KelmaDeck> decks() {
-        return decks.stream().map(KelmaDeck::new).toList();
+        return decks.stream().map(deck -> new KelmaDeck(deck, assigned.get(deck))).toList();
     }
 
     @Override
@@ -242,7 +246,8 @@ final class FakeKelma implements KelmaCollection, KelmaScreens {
         int interval = answer == 1 ? 0 : answer * 2;
         history.add(new KelmaReview(++now, cardId, answer, takenMillis, interval, cards.get(cardId).getIntervalDays(),
                 "review"));
-        change(cardId, answer == 1 ? "relearning" : "review", null, null, null, now + interval * 86_400_000L, interval);
+        long due = answer == 1 ? now + 600_000 : now + interval * 86_400_000L; // Forgot: a 10-minute step
+        change(cardId, answer == 1 ? "relearning" : "review", null, null, null, due, interval);
     }
 
     @Override
@@ -268,5 +273,162 @@ final class FakeKelma implements KelmaCollection, KelmaScreens {
     @Override
     public void deleteDeck(String name) {
         decks.removeIf(name::equalsIgnoreCase);
+    }
+
+    // Deck options: a deck uses a preset (by id) or has options of its own.
+    static final KelmaDeckOptions DEFAULTS = new KelmaDeckOptions(20, 200, List.of(1, 10), List.of(10), 0.9, 36_500, 60,
+            true, true, true, false, true);
+    final Map<String, KelmaPreset> presets = new LinkedHashMap<>();
+    final Map<String, String> assigned = new LinkedHashMap<>();
+    final Map<String, KelmaDeckOptions> ownOptions = new LinkedHashMap<>();
+    final Map<String, Integer> reviewedDays = new LinkedHashMap<>();
+    private int nextPreset = 0;
+
+    @Override
+    public List<KelmaDeckCounts> deckCounts(List<String> names) {
+        return names.stream().filter(decks::contains).map(deck -> new KelmaDeckCounts(deck, count(deck, "new"),
+                count(deck, "learning"), count(deck, "review"), count(deck, null))).toList();
+    }
+
+    /** The cards in [deck], in [phase] or any. */
+    private int count(String deck, String phase) {
+        return (int) cards.values().stream()
+                .filter(card -> card.getDeck().equals(deck) && (phase == null || phase.equals(card.getPhase())))
+                .count();
+    }
+
+    @Override
+    public List<Long> queue(String deck) {
+        return cards.values().stream().filter(card -> card.getDeck().equals(deck)).map(KelmaCardInfo::getId).toList();
+    }
+
+    @Override
+    public KelmaDeckOptions deckOptions(String deck) {
+        String preset = assigned.get(deck);
+        return preset != null ? presets.get(preset).getOptions() : ownOptions.getOrDefault(deck, DEFAULTS);
+    }
+
+    @Override
+    public List<KelmaPreset> presets() {
+        return presets.values().stream().map(preset -> new KelmaPreset(preset.getId(), preset.getName(),
+                preset.getOptions(), assigned.entrySet().stream().filter(e -> e.getValue().equals(preset.getId()))
+                        .map(Map.Entry::getKey).toList())).toList();
+    }
+
+    @Override
+    public int reviewedToday() {
+        return reviewedDays.getOrDefault("2026-08-10", 0);
+    }
+
+    @Override
+    public Map<String, Integer> reviewedByDay() {
+        return reviewedDays;
+    }
+
+    @Override
+    public void saveDeckOptions(String deck, KelmaDeckOptions options) {
+        String preset = assigned.get(deck);
+        if (preset != null) {
+            updatePreset(preset, options);
+        } else {
+            ownOptions.put(deck, options);
+        }
+    }
+
+    @Override
+    public KelmaPreset createPreset(String name, KelmaDeckOptions options) {
+        if (presets.values().stream().anyMatch(preset -> preset.getName().equalsIgnoreCase(name))) {
+            throw new KelmaPluginException(KelmaPluginException.Kind.Invalid, "A preset with this name already exists");
+        }
+        KelmaPreset made = new KelmaPreset("preset-" + ++nextPreset, name, options == null ? DEFAULTS : options,
+                List.of());
+        presets.put(made.getId(), made);
+        return made;
+    }
+
+    @Override
+    public KelmaPreset clonePreset(String id, String name) {
+        return createPreset(name, preset(id).getOptions());
+    }
+
+    @Override
+    public void updatePreset(String id, KelmaDeckOptions options) {
+        KelmaPreset preset = preset(id);
+        presets.put(id, new KelmaPreset(id, preset.getName(), options, List.of()));
+    }
+
+    @Override
+    public void renamePreset(String id, String name) {
+        KelmaPreset preset = preset(id);
+        presets.put(id, new KelmaPreset(id, name, preset.getOptions(), List.of()));
+    }
+
+    @Override
+    public void deletePreset(String id) {
+        KelmaPreset preset = preset(id);
+        assigned.entrySet().removeIf(entry -> {
+            if (!entry.getValue().equals(id)) {
+                return false;
+            }
+            ownOptions.put(entry.getKey(), preset.getOptions());
+            return true;
+        });
+        presets.remove(id);
+    }
+
+    @Override
+    public void assignPreset(String deck, String id) {
+        if (id == null) {
+            assigned.remove(deck);
+        } else {
+            preset(id);
+            assigned.put(deck, id);
+        }
+    }
+
+    private KelmaPreset preset(String id) {
+        KelmaPreset preset = presets.get(id);
+        if (preset == null) {
+            throw new KelmaPluginException(KelmaPluginException.Kind.NotFound, "There's no preset " + id);
+        }
+        return preset;
+    }
+
+    /** The note type with the editor's operations, without its checks beyond names. */
+    @Override
+    public KelmaNoteType editNoteType(long id, List<KelmaNoteTypeEdit> edits) {
+        KelmaNoteType type = noteTypes.stream().filter(t -> t.getId() == id).findFirst().orElseThrow();
+        String name = type.getName();
+        String css = type.getCss();
+        List<String> fields = new ArrayList<>(type.getFields());
+        List<KelmaTemplate> templates = new ArrayList<>(type.getTemplates());
+        for (KelmaNoteTypeEdit edit : edits) {
+            if (edit instanceof KelmaNoteTypeEdit.Rename rename) {
+                name = rename.getName();
+            } else if (edit instanceof KelmaNoteTypeEdit.SetCss set) {
+                css = set.getCss();
+            } else if (edit instanceof KelmaNoteTypeEdit.SetTemplate set) {
+                templates.set(set.getIndex(), new KelmaTemplate(set.getName(), set.getFront(), set.getBack()));
+            } else if (edit instanceof KelmaNoteTypeEdit.AddField add) {
+                fields.add(add.getPosition() == null ? fields.size() : add.getPosition(), add.getName());
+            } else if (edit instanceof KelmaNoteTypeEdit.RenameField rename) {
+                fields.set(field(fields, rename.getFrom()), rename.getTo());
+            } else if (edit instanceof KelmaNoteTypeEdit.MoveField move) {
+                fields.add(move.getPosition(), fields.remove(field(fields, move.getName())));
+            } else if (edit instanceof KelmaNoteTypeEdit.DeleteField delete) {
+                fields.remove(field(fields, delete.getName()));
+            }
+        }
+        KelmaNoteType edited = new KelmaNoteType(id, name, type.getCloze(), fields, templates, css);
+        noteTypes.set(noteTypes.indexOf(type), edited);
+        return edited;
+    }
+
+    private static int field(List<String> fields, String name) {
+        int index = fields.indexOf(name);
+        if (index < 0) {
+            throw new KelmaPluginException(KelmaPluginException.Kind.NotFound, "The note type has no field " + name);
+        }
+        return index;
     }
 }

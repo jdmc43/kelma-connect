@@ -110,12 +110,12 @@ final class CardActions {
                 intervals.add(0);
                 continue;
             }
+            List<KelmaReview> answers = history.getOrDefault(card.getId(), List.of());
             List<Long> values = new ArrayList<>();
-            for (KelmaReview review : history.getOrDefault(card.getId(), List.of())) {
-                values.add((long) review.getIntervalDays());
-            }
-            if (!values.isEmpty() && values.get(values.size() - 1) == 0 && card.getIntervalDays() > 0) {
-                values.set(values.size() - 1, (long) card.getIntervalDays()); // KelmaSync hasn't filled it in yet
+            answers.forEach(review -> values.add((long) review.getIntervalDays()));
+            if (!values.isEmpty() && values.get(values.size() - 1) == 0) {
+                // KelmaSync hasn't filled in the latest answer's interval yet: it's the card's own.
+                values.set(values.size() - 1, latestInterval(card, answers.get(answers.size() - 1)));
             }
             if (complete) {
                 intervals.add(values);
@@ -126,6 +126,14 @@ final class CardActions {
             }
         }
         return intervals;
+    }
+
+    /** The interval a card's latest answer set: days in review, else negative seconds until it's due, as Anki has. */
+    private static long latestInterval(KelmaCardInfo card, KelmaReview latest) {
+        if (card.getIntervalDays() > 0 || card.getDueAtMillis() == null) {
+            return card.getIntervalDays();
+        }
+        return -Math.max(0, (card.getDueAtMillis() - latest.getId()) / 1000);
     }
 
     /** A real Forgot for each card in review; any other card fails the whole request before anything changes. */

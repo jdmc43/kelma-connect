@@ -43,6 +43,8 @@ final class CollectionActions {
         new CardActions(lookups).registerInto(api);
         new ModelActions(lookups).registerInto(api);
         new ReviewActions(lookups).registerInto(api);
+        new DeckConfigActions(lookups).registerInto(api);
+        new ModelEditActions(lookups).registerInto(api);
     }
 
     void registerInto(LegacyApi api) {

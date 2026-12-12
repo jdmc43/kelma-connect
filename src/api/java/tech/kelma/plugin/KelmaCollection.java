@@ -15,6 +15,18 @@ public interface KelmaCollection {
 
     List<KelmaDeck> decks();
 
+    List<KelmaDeckCounts> deckCounts(List<String> decks);
+
+    List<Long> queue(String deck);
+
+    KelmaDeckOptions deckOptions(String deck);
+
+    List<KelmaPreset> presets();
+
+    int reviewedToday();
+
+    Map<String, Integer> reviewedByDay();
+
     List<KelmaNoteType> noteTypes();
 
     List<String> mediaNames();
@@ -57,7 +69,23 @@ public interface KelmaCollection {
 
     void deleteDeck(String name);
 
+    void saveDeckOptions(String deck, KelmaDeckOptions options);
+
+    KelmaPreset createPreset(String name, KelmaDeckOptions options);
+
+    KelmaPreset clonePreset(String id, String name);
+
+    void updatePreset(String id, KelmaDeckOptions options);
+
+    void renamePreset(String id, String name);
+
+    void deletePreset(String id);
+
+    void assignPreset(String deck, String id);
+
     KelmaNoteType createNoteType(KelmaNewNoteType noteType);
+
+    KelmaNoteType editNoteType(long id, List<KelmaNoteTypeEdit> edits);
 
     String storeMedia(String name, byte[] bytes);
 }
