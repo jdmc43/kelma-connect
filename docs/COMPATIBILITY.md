@@ -10,7 +10,7 @@ a name it doesn't know (`unsupported action`, or JSON-RPC's unknown method), and
 don't list them. Where an action that stays carries Anki-only fields, such as ease in card information or Anki's
 deck-option settings, the reply leaves those fields out.
 
-The collection actions use Kelma Review's plugin collection API (Kelma Review PRs #130, #132, #133 and #134) and
+The collection actions use Kelma Review's plugin collection API (Kelma Review PRs #130 and #132 to #135) and
 Browse's Anki search syntax (#131). Those not done yet answer `unsupported action`, as Anki-Connect does for an
 action it doesn't know.
 
@@ -48,7 +48,15 @@ Where KelmaConnect differs from Anki-Connect so far:
   `guiAnswerCard` return once the reviewer shows the result (or after two seconds). `guiCurrentCard` is
   `cardsInfo`'s record for the card, with `template` and `buttons` (always 1 to 4). `guiExitAnki` replies first,
   then quits Kelma Review.
-- **`notesInfo`:** `profile` is "Kelma" until accounts arrive with part B.
+- **Profiles** are Kelma's accounts on this device, named by the name they sign in with (and their server, when
+  one name is on two servers). Each account has its own collection and plugins, so `loadProfile` replies, then
+  switches, which stops KelmaConnect; it runs again if it's installed in that account. `sync` syncs as Sync does
+  and replies once it's done.
+- **Packages:** `exportPackage` writes an `.apkg` as Kelma's Export does, with media; `importPackage` imports as
+  Kelma's Import does. A relative path is relative to your home folder (Kelma has no media folder to start from).
+- **`deleteMediaFile`:** Kelma deletes a file it added that hasn't synced and no note uses. KelmaSync keeps media
+  once it has synced, so deleting that (or a file a note uses) answers with the reason.
+- **`notesInfo`:** `profile` is the open account's profile name, or null when Kelma is used without an account.
 - **Media:** a file whose name the collection already uses for other content is stored under a new name, which the
   reply (and a note's reference) uses; Kelma doesn't overwrite media, so `deleteExisting: true` does the same.
 
@@ -129,17 +137,17 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Media | `retrieveMediaFile` | Yes |  |
 | Media | `getMediaFilesNames` | Yes |  |
 | Media | `getMediaDirPath` | Dropped: Kelma keeps media in its own storage, not a folder to drop files into |  |
-| Media | `deleteMediaFile` | Needs the collection |  |
+| Media | `deleteMediaFile` | Yes |  |
 | Miscellaneous | `requestPermission` | Yes | Yes |
 | Miscellaneous | `version` | Yes | Yes |
 | Miscellaneous | `apiReflect` | Yes |  |
-| Miscellaneous | `sync` | Needs the collection |  |
-| Miscellaneous | `getProfiles` | Needs the collection |  |
-| Miscellaneous | `getActiveProfile` | Needs the collection |  |
-| Miscellaneous | `loadProfile` | Needs the collection |  |
+| Miscellaneous | `sync` | Yes |  |
+| Miscellaneous | `getProfiles` | Yes |  |
+| Miscellaneous | `getActiveProfile` | Yes |  |
+| Miscellaneous | `loadProfile` | Yes |  |
 | Miscellaneous | `multi` | Yes |  |
-| Miscellaneous | `exportPackage` | Needs the collection |  |
-| Miscellaneous | `importPackage` | Needs the collection |  |
+| Miscellaneous | `exportPackage` | Yes |  |
+| Miscellaneous | `importPackage` | Yes |  |
 | Miscellaneous | `reloadCollection` | Dropped: rereads Anki's collection after another program changed it; Kelma's is never stale that way |  |
 | Model | `modelNames` | Yes | Yes |
 | Model | `modelNamesAndIds` | Yes |  |
@@ -197,7 +205,7 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Statistic | `getLatestReviewID` | Yes |  |
 | Statistic | `insertReviews` | Needs the collection |  |
 
-96 of 107 legacy actions; 15 dropped.
+103 of 107 legacy actions; 15 dropped.
 
 ## API v1 methods
 
