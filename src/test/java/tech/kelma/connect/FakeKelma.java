@@ -23,6 +23,7 @@ import tech.kelma.plugin.KelmaPluginException;
 import tech.kelma.plugin.KelmaPreset;
 import tech.kelma.plugin.KelmaRenderedCard;
 import tech.kelma.plugin.KelmaReview;
+import tech.kelma.plugin.KelmaStudyDay;
 import tech.kelma.plugin.KelmaTemplate;
 
 /**
@@ -262,6 +263,30 @@ final class FakeKelma implements KelmaCollection {
     @Override
     public void deleteDeck(String name) {
         decks.removeIf(name::equalsIgnoreCase);
+    }
+
+    @Override
+    public void deleteNoteType(long id) {
+        noteTypes.removeIf(type -> type.getId() == id);
+    }
+
+    /** What undo() answers next, and how many times it was asked. */
+    String undone;
+    int undos;
+
+    @Override
+    public String undo() {
+        undos++;
+        String what = undone;
+        undone = null;
+        return what;
+    }
+
+    KelmaStudyDay day = new KelmaStudyDay("2026-08-10", 1_786_330_800_000L, 1_786_417_200_000L);
+
+    @Override
+    public KelmaStudyDay studyDay() {
+        return day;
     }
 
     @Override

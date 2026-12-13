@@ -1,5 +1,7 @@
 package tech.kelma.plugin;
 
+import java.util.List;
+
 /** Kelma's screens (capability {@code Screens}). */
 public interface KelmaScreens {
     void browse(String query);
@@ -12,7 +14,19 @@ public interface KelmaScreens {
 
     boolean selectInBrowse(long cardId);
 
+    /** Kelma Review 1.0.34 and later. */
+    List<Long> browseSelectedCards();
+
+    /** Kelma Review 1.0.34 and later. */
+    boolean selectInBrowse(List<Long> cardIds);
+
+    /** Kelma Review 1.0.34 and later. */
+    boolean sortBrowse(String column, boolean ascending);
+
     boolean fillAdd(KelmaNewNote note, boolean append);
+
+    /** Kelma Review 1.0.34 and later. */
+    KelmaNewNote addDraft();
 
     void editNote(String guid);
 

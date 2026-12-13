@@ -20,12 +20,13 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
   (show the answer, answer, undo, replay audio), importing a file, and quitting;
 - the protocol, with `version`, `requestPermission` (Kelma asks you in a dialog), `apiReflect` and `multi`.
 
-**0.7** adds Anki-Connect's API v1 at `http://127.0.0.1:8765/api/v1`: JSON-RPC 2.0 with named parameters, 84 of
-the 87 methods 1.0 will have (all but repositioning new cards, importing review history and deleting note types),
-with sessions, cursors, operations, `api.execute` and `api.describe`.
+**0.7** adds Anki-Connect's API v1 at `http://127.0.0.1:8765/api/v1`: JSON-RPC 2.0 with named parameters, 85 of
+the 87 methods 1.0 will have (all but repositioning new cards and importing review history), with sessions,
+cursors, operations, `api.execute` and `api.describe`.
 
-It needs **Kelma Review 1.0.33 or later** for Mac, Windows or Linux (renaming decks through API v1 needs a later
-one). Where it differs from Anki-Connect is in
+It needs **Kelma Review 1.0.33 or later** for Mac, Windows or Linux; with 1.0.34, API v1 also renames decks,
+deletes note types, works with several cards selected in Browse, sorts Browse, reads the Add screen and undoes its
+own changes. Where it differs from Anki-Connect is in
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 **1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma

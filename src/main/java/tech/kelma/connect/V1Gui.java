@@ -2,7 +2,6 @@ package tech.kelma.connect;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -16,17 +15,23 @@ import tech.kelma.plugin.KelmaRenderedCard;
 import tech.kelma.plugin.KelmaReviewerState;
 
 /**
- * API v1's browser, editors, reviewer and application, over Kelma's screens. Kelma's Browse selects one card at a
- * time, and edits a note beside it (the note editor); the Add screen doesn't tell plugins its draft, so an editor's
- * state is what KelmaConnect last put there. The reviewer's state token also covers the side shown.
+ * API v1's browser, editors, reviewer and application, over Kelma's screens. Browse edits a note beside its list
+ * (the note editor); the Add screen is the one Add editor. The reviewer's state token also covers the side shown.
+ * Kelma Review 1.0.33 tells plugins only Browse's shown card and can't sort Browse or read the Add screen.
  */
 final class V1Gui {
+    /** Kelma has one Add screen, and so one Add editor. */
+    static final String ADD_EDITOR = "add";
+    /** v1's (and Anki's) sort columns, and Browse's own names, as Browse's columns. */
+    private static final Map<String, String> BROWSE_COLUMNS = new java.util.TreeMap<>(Map.ofEntries(
+            Map.entry("noteFld", "question"), Map.entry("question", "question"), Map.entry("answer", "answer"),
+            Map.entry("deck", "deck"), Map.entry("cardDue", "due"), Map.entry("due", "due"),
+            Map.entry("noteCrt", "added"), Map.entry("added", "added"), Map.entry("noteTags", "tags"),
+            Map.entry("tags", "tags"), Map.entry("stage", "stage")));
+
     private final V1Context context;
     private final V1Scheduling scheduling;
     private final V1Cards cards;
-    /** The Add draft KelmaConnect last filled, and its editor id. */
-    private volatile Map<String, Object> addDraft;
-    private int editors;
 
     V1Gui(V1Context context, V1Cards cards, V1Scheduling scheduling) {
         this.context = context;
@@ -74,9 +79,6 @@ final class V1Gui {
     }
 
     private Supplier<Object> openBrowser(V1Params params) {
-        if (params.has("sort")) {
-            throw V1Error.unsupported("Kelma's Browse is sorted with its column headers; plugins can't sort it.");
-        }
         String query = params.optionalText("query");
         if (query != null) {
             try {
@@ -85,50 +87,90 @@ final class V1Gui {
                 throw V1Error.invalidSearch(refused.getMessage());
             }
         }
+        String[] sort = params.has("sort") ? browseSort(params) : null;
         return () -> {
             if (query != null || !"browse".equals(context.screens.current())) {
                 context.screens.browse(query == null ? "" : query);
+            }
+            if (sort != null) {
+                try {
+                    context.screens.sortBrowse(sort[0], sort[1].equals("ascending"));
+                } catch (LinkageError older) {
+                    throw V1Error.unsupported("Sorting Browse needs a newer Kelma Review.");
+                }
             }
             return browserState();
         };
     }
 
+    /** A {@code Sort} as Kelma's Browse column and direction. */
+    private static String[] browseSort(V1Params params) {
+        V1Params sort = V1Params.nested(params.raw("sort"), "sort", "column", "direction");
+        String column = BROWSE_COLUMNS.get(sort.text("column"));
+        if (column == null) {
+            throw V1Error.invalidParams("Kelma's Browse sorts by " + String.join(", ", BROWSE_COLUMNS.keySet()) + ".")
+                    .with("pointer", "/sort/column");
+        }
+        String direction = sort.text("direction");
+        if (!direction.equals("ascending") && !direction.equals("descending")) {
+            throw V1Params.missing("sort/direction", "\"ascending\" or \"descending\"");
+        }
+        return new String[] {column, direction};
+    }
+
     private Map<String, Object> browserState() {
         boolean open = "browse".equals(context.screens.current());
-        Long selected = open ? context.screens.browseSelection() : null;
-        List<KelmaCardInfo> found = selected == null ? List.of() : context.collection.cards(List.of(selected));
+        List<Long> selected = open ? browseSelection() : List.of();
+        List<KelmaCardInfo> found = context.collection.cards(selected);
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("open", open);
         state.put("selectedNoteIds", found.stream().map(card -> String.valueOf(context.ids.note(card.getNoteGuid())))
-                .toList());
+                .distinct().toList());
         state.put("selectedCardIds", found.stream().map(card -> String.valueOf(context.ids.card(card.getId())))
                 .toList());
         return state;
     }
 
-    /** Selects the first card asked for (or the first card of the first note): Browse selects one at a time. */
+    /** Browse's selected cards; Kelma Review 1.0.33 tells plugins only the one it shows. */
+    private List<Long> browseSelection() {
+        try {
+            return context.screens.browseSelectedCards();
+        } catch (LinkageError older) {
+            Long shown = context.screens.browseSelection();
+            return shown == null ? List.of() : List.of(shown);
+        }
+    }
+
+    /** Selects the cards asked for, or every card of the notes asked for. */
     private Supplier<Object> select(V1Params params) {
         if (params.has("cardIds") == params.has("noteIds")) {
             throw V1Error.invalidParams("Give cardIds or noteIds.").with("pointer", "/cardIds");
         }
-        List<Long> ids = params.has("cardIds") ? params.entityIds("cardIds") : params.entityIds("noteIds");
         boolean byNote = params.has("noteIds");
+        List<Long> ids = byNote ? params.entityIds("noteIds") : params.entityIds("cardIds");
         return () -> {
             if (!"browse".equals(context.screens.current())) {
                 throw V1Error.invalidState("Browse isn't open; open it with browser.open.");
             }
-            if (!ids.isEmpty()) {
-                long card = byNote ? firstCard(context.note(ids.get(0))) : context.card(ids.get(0)).getId();
-                context.screens.selectInBrowse(card);
+            List<Long> cards = new ArrayList<>();
+            for (long id : ids) {
+                if (byNote) {
+                    context.collection.cards(context.note(id).getCardIds()).stream()
+                            .sorted(java.util.Comparator.comparingInt(KelmaCardInfo::getTemplate))
+                            .forEach(card -> cards.add(card.getId()));
+                } else {
+                    cards.add(context.card(id).getId());
+                }
+            }
+            try {
+                context.screens.selectInBrowse(cards);
+            } catch (LinkageError older) {
+                if (!cards.isEmpty()) {
+                    context.screens.selectInBrowse(cards.get(0));
+                }
             }
             return browserState();
         };
-    }
-
-    private long firstCard(KelmaNote note) {
-        return context.collection.cards(note.getCardIds()).stream()
-                .min(java.util.Comparator.comparingInt(KelmaCardInfo::getTemplate)).map(KelmaCardInfo::getId)
-                .orElseThrow(() -> V1Error.invalidState("The note has no cards to show in Browse."));
     }
 
     private Supplier<Object> openNote(V1Params params) {
@@ -139,8 +181,7 @@ final class V1Gui {
             KelmaNote now = context.note(id);
             List<KelmaCardInfo> noteCards = context.collection.cards(now.getCardIds());
             return editor("note-" + id, "note", id, noteCards.isEmpty() ? null : noteCards.get(0).getDeck(),
-                    context.noteTypeById(now.getNoteTypeId()), now.getFields(),
-                    now.getTags(), false);
+                    context.noteTypeById(now.getNoteTypeId()), now.getFields(), now.getTags(), false);
         };
     }
 
@@ -162,42 +203,85 @@ final class V1Gui {
         return state;
     }
 
-    private Supplier<Object> openAdd(V1Params params) {
-        KelmaDeck deck;
-        KelmaNoteType type;
-        Map<String, String> fields = Map.of();
-        List<String> tags = List.of();
-        if (params.has("note")) {
-            V1Params note = V1Params.nested(params.raw("note"), "note", "noteType", "deck", "fields", "tags");
-            type = context.noteType(V1Params.reference(note.raw("noteType"), "note/noteType"));
-            deck = context.deck(V1Params.reference(note.raw("deck"), "note/deck"));
-            fields = note.has("fields") ? V1Params.fieldValues(note.raw("fields"), "note/fields") : Map.of();
-            tags = note.has("tags") ? V1NoteDrafts.strings(note.raw("tags"), "note/tags") : List.of();
-            unknownFields(type, fields, "note/fields");
-        } else {
-            List<KelmaDeck> decks = context.collection.decks();
-            List<KelmaNoteType> types = context.collection.noteTypes();
-            if (decks.isEmpty() || types.isEmpty()) {
-                throw V1Error.invalidState("Kelma needs a deck and a note type to add a note.");
-            }
-            deck = decks.get(0);
-            type = types.stream().filter(each -> each.getName().equals("Basic")).findFirst().orElse(types.get(0));
+    /** The Add screen's editor, as the screen shows its note. */
+    private Map<String, Object> addEditor(KelmaNewNote draft) {
+        boolean dirty = draft.getFields().values().stream().anyMatch(value -> !value.isEmpty())
+                || !draft.getTags().isEmpty();
+        return editor(ADD_EDITOR, "add", null, draft.getDeck(), context.noteTypeById(draft.getNoteTypeId()),
+                draft.getFields(), draft.getTags(), dirty);
+    }
+
+    /** The Add screen's note once it shows [expected] (it fills in a moment after it's asked), or as it is. */
+    private KelmaNewNote addDraftShowing(KelmaNewNote expected) {
+        KelmaNewNote draft = addDraft();
+        for (int i = 0; i < 40 && (draft == null || !shows(draft, expected)); i++) {
+            sleep();
+            draft = addDraft();
         }
-        KelmaDeck chosenDeck = deck;
-        KelmaNoteType chosenType = type;
-        Map<String, String> chosenFields = fields;
-        List<String> chosenTags = tags;
+        return draft == null ? expected : draft;
+    }
+
+    private static boolean shows(KelmaNewNote draft, KelmaNewNote expected) {
+        return draft.getNoteTypeId() == expected.getNoteTypeId() && draft.getDeck().equalsIgnoreCase(expected.getDeck())
+                && expected.getFields().entrySet().stream()
+                        .allMatch(field -> field.getValue().equals(draft.getFields().get(field.getKey())));
+    }
+
+    private KelmaNewNote addDraft() {
+        try {
+            return context.screens.addDraft();
+        } catch (LinkageError older) {
+            throw V1Error.unsupported("Reading the Add screen needs a newer Kelma Review.");
+        }
+    }
+
+    private static void sleep() {
+        try {
+            Thread.sleep(50);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private Supplier<Object> openAdd(V1Params params) {
+        KelmaNewNote note;
+        if (params.has("note")) {
+            V1Params given = V1Params.nested(params.raw("note"), "note", "noteType", "deck", "fields", "tags");
+            KelmaNoteType type = context.noteType(V1Params.reference(given.raw("noteType"), "note/noteType"));
+            KelmaDeck deck = context.deck(V1Params.reference(given.raw("deck"), "note/deck"));
+            Map<String, String> fields = given.has("fields")
+                    ? V1Params.fieldValues(given.raw("fields"), "note/fields") : Map.of();
+            unknownFields(type, fields, "note/fields");
+            List<String> tags = given.has("tags") ? V1NoteDrafts.strings(given.raw("tags"), "note/tags") : List.of();
+            note = new KelmaNewNote(deck.getName(), type.getId(), fields, tags);
+        } else {
+            note = null;
+        }
         return () -> {
-            context.screens.add(new KelmaNewNote(chosenDeck.getName(), chosenType.getId(), chosenFields, chosenTags));
-            synchronized (this) {
-                editors++;
-                boolean dirty = chosenFields.values().stream().anyMatch(value -> !value.isEmpty())
-                        || !chosenTags.isEmpty();
-                addDraft = editor("add-" + editors, "add", null, chosenDeck.getName(), chosenType, chosenFields,
-                        chosenTags, dirty);
-                return addDraft;
+            KelmaNewNote shown = note == null && "add".equals(context.screens.current()) ? addDraft() : null;
+            if (shown != null) {
+                return addEditor(shown);
+            }
+            KelmaNewNote opening = note != null ? note : defaultNote();
+            context.screens.add(opening);
+            try {
+                return addEditor(addDraftShowing(opening));
+            } catch (V1Error older) {
+                return addEditor(opening);
             }
         };
+    }
+
+    /** The note the Add screen starts with: the first deck, and Basic (or the first note type). */
+    private KelmaNewNote defaultNote() {
+        List<KelmaDeck> decks = context.collection.decks();
+        List<KelmaNoteType> types = context.collection.noteTypes();
+        if (decks.isEmpty() || types.isEmpty()) {
+            throw V1Error.invalidState("Kelma needs a deck and a note type to add a note.");
+        }
+        KelmaNoteType type = types.stream().filter(each -> each.getName().equals("Basic")).findFirst()
+                .orElse(types.get(0));
+        return new KelmaNewNote(decks.get(0).getName(), type.getId(), Map.of(), List.of());
     }
 
     private static void unknownFields(KelmaNoteType type, Map<String, String> fields, String at) {
@@ -209,53 +293,40 @@ final class V1Gui {
         }
     }
 
-    /** Changes the Add draft: replace sets the fields and tags given; append adds to them. */
-    @SuppressWarnings("unchecked")
+    /** Changes the Add screen's note: replace sets the fields and tags given; append adds to them. */
     private Supplier<Object> updateDraft(V1Params params) {
         String id = params.text("editorId");
-        Map<String, Object> draft = addDraft;
-        if (draft == null || !draft.get("id").equals(id)) {
-            throw V1Error.notFound("No editor " + id + ": open the Add screen with editors.openAdd.");
+        if (!id.equals(ADD_EDITOR)) {
+            throw V1Error.notFound("No editor " + id + ": the Add screen's editor is \"add\".");
         }
         String mode = params.has("mode") ? params.text("mode") : "replace";
         if (!mode.equals("replace") && !mode.equals("append")) {
             throw V1Params.missing("mode", "\"replace\" or \"append\"");
         }
         V1Params patch = V1Params.nested(params.raw("patch"), "patch", "deck", "noteType", "fields", "tags");
+        KelmaNewNote draft = addDraft();
+        if (draft == null) {
+            throw V1Error.notFound("The Add screen isn't open; open it with editors.openAdd.");
+        }
         KelmaNoteType type = patch.has("noteType")
                 ? context.noteType(V1Params.reference(patch.raw("noteType"), "patch/noteType"))
-                : context.noteType(new V1Params.Reference(Long.valueOf((String) ((Map<String, Object>)
-                        draft.get("noteType")).get("id")), null));
+                : context.noteTypeById(draft.getNoteTypeId());
         String deck = patch.has("deck") ? context.deck(V1Params.reference(patch.raw("deck"), "patch/deck")).getName()
-                : (String) ((Map<String, Object>) draft.get("deck")).get("name");
-        Map<String, String> given = patch.has("fields") ? V1Params.fieldValues(patch.raw("fields"), "patch/fields")
+                : draft.getDeck();
+        Map<String, String> fields = patch.has("fields") ? V1Params.fieldValues(patch.raw("fields"), "patch/fields")
                 : Map.of();
-        unknownFields(type, given, "patch/fields");
-        List<String> tags = patch.has("tags") ? V1NoteDrafts.strings(patch.raw("tags"), "patch/tags") : null;
+        unknownFields(type, fields, "patch/fields");
+        List<String> tags = patch.has("tags") ? V1NoteDrafts.strings(patch.raw("tags"), "patch/tags") : List.of();
         boolean append = mode.equals("append");
         return () -> {
-            Map<String, String> fields = new LinkedHashMap<>((Map<String, String>) draft.get("fields"));
-            fields.keySet().retainAll(type.getFields());
-            given.forEach((name, value) -> fields.merge(name, value, (old, added) -> append ? old + added : added));
-            List<String> oldTags = (List<String>) draft.get("tags");
-            List<String> newTags = tags == null ? oldTags : append
-                    ? new ArrayList<>(new LinkedHashSet<>(concat(oldTags, tags))) : tags;
-            KelmaNewNote note = new KelmaNewNote(deck, type.getId(), append ? given : fields,
-                    tags == null ? List.of() : append ? tags : newTags);
-            if (!context.screens.fillAdd(note, append)) {
+            KelmaNewNote change = new KelmaNewNote(deck, type.getId(), fields, tags);
+            if (!context.screens.fillAdd(change, append)) {
                 throw V1Error.notFound("The Add screen isn't open any more.");
             }
-            synchronized (this) {
-                addDraft = editor(id, "add", null, deck, type, fields, newTags, true);
-                return addDraft;
-            }
+            Map<String, String> expected = new LinkedHashMap<>(draft.getFields());
+            fields.forEach((name, value) -> expected.merge(name, value, (old, added) -> append ? old + added : added));
+            return addEditor(addDraftShowing(new KelmaNewNote(deck, type.getId(), expected, tags)));
         };
-    }
-
-    private static List<String> concat(List<String> first, List<String> second) {
-        List<String> all = new ArrayList<>(first);
-        all.addAll(second);
-        return all;
     }
 
     /** The reviewer's card and side, or null when it isn't showing a card. */

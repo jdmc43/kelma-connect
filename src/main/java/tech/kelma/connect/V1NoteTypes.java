@@ -17,7 +17,7 @@ import tech.kelma.plugin.KelmaTemplate;
  * API v1's note types. Kelma keeps a note type's fields, card templates and CSS, and sorts notes by their first
  * field; Anki's display settings (field fonts, Browse appearance) are accepted and not kept, while settings that
  * would change cards (a sort field, LaTeX, a template's deck) must keep Kelma's values. Kelma Review's editor
- * doesn't add, remove or reorder card templates, or delete note types, yet.
+ * doesn't add, remove or reorder card templates yet.
  */
 final class V1NoteTypes {
     static final String[] FIELD_CONFIG = {"name", "fontFamily", "fontSize", "description", "sticky", "rtl",
@@ -47,6 +47,7 @@ final class V1NoteTypes {
                 .takes("noteType!");
         api.write("noteTypes.replaceText", this::replaceText).takes("find!", "replace!", "noteTypes", "allNoteTypes",
                 "targets");
+        api.write("noteTypes.deleteUnused", this::deleteUnused).takes("noteTypes!");
     }
 
     /** A field name as Anki compares them: NFC, any case, without surrounding spaces, :{}" or a leading #, / or ^. */
@@ -210,5 +211,28 @@ final class V1NoteTypes {
             }
         }
         return Map.of("changedCount", changed);
+    }
+
+    /** Deletes note types no note uses, as the Note types screen does (Kelma Review after 1.0.33). */
+    private Map<String, Object> deleteUnused(V1Params params) {
+        List<V1Params.Reference> references = params.references("noteTypes");
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int i = 0; i < references.size(); i++) {
+            V1Params.Reference reference = references.get(i);
+            items.add(V1Context.item(i, () -> {
+                KelmaNoteType type = context.noteType(reference);
+                int uses = context.collection.searchNotes("\"mid:" + type.getId() + "\"").size();
+                if (uses > 0) {
+                    throw V1Error.conflict(uses + " notes use " + type.getName() + ".").with("noteCount", uses);
+                }
+                try {
+                    context.collection.deleteNoteType(type.getId());
+                } catch (LinkageError older) {
+                    throw V1Error.unsupported("Deleting note types needs a newer Kelma Review.");
+                }
+                return V1Context.ack(true);
+            }));
+        }
+        return V1Context.items(items);
     }
 }

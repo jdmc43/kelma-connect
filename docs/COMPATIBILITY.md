@@ -70,9 +70,8 @@ Where API v1 differs from Anki-Connect's (on top of the above):
   changes, the account switches or the day turns. `scheduling.answer` caps the time taken at the deck's answer
   limit. `scheduling.getQueue` reads the deck the reviewer shows, or the last one opened with
   `application.navigate`. `scheduling.reset` always starts the card as new and keeps its counts. Kelma's day starts
-  at the learner's day-start hour, which plugins don't see: `statistics.getToday` gives local midnight.
-- **Decks** are all normal. `decks.getCounts` without subdecks takes their counts from the deck's. Renaming a deck
-  (`decks.update`) needs a Kelma Review newer than 1.0.33.
+  at the learner's day-start hour (with Kelma Review 1.0.33, which doesn't tell plugins it, local midnight).
+- **Decks** are all normal. `decks.getCounts` without subdecks takes their counts from the deck's.
 - **Deck presets** are the legacy groups: a deck's own options show as a preset named as the deck, which can be read
   and changed and given back to its deck, but not shared, renamed or deleted. Settings are those `getDeckConfig`
   gives, by v1's names; a patch may name Anki's others (each is checked), which Kelma leaves alone.
@@ -82,11 +81,18 @@ Where API v1 differs from Anki-Connect's (on top of the above):
   doesn't add, remove or move card templates yet.
 - **Media:** a name holding a different file gets a new name; `collision: "replace"` works only before the file
   has synced.
-- **Browser, editors and reviewer:** Browse selects one card (the first asked for) and can't be sorted by plugins.
-  Editors are Kelma's (`variant: "custom"`); the Add screen doesn't tell plugins its draft, so an Add editor's state
-  is what KelmaConnect last put there. The reviewer's state token also covers the side shown. `collection.undo` is
-  the reviewer's Undo of the last answer. `application.importFile` returns `completed: false`: Kelma's Import asks
-  the learner what to import.
+- **Browser, editors and reviewer:** Browse selects several cards with ⌘/Ctrl- and Shift-click, and sorts by its
+  own columns (`question`, `answer`, `deck`, `stage`, `due`, `added`, `tags`; v1's `noteFld`, `cardDue`, `noteCrt`
+  and `noteTags` mean the same). Editors are Kelma's (`variant: "custom"`): Browse's note editor, and the Add
+  screen as the one Add editor (`"add"`). The reviewer's state token also covers the side shown.
+  `application.importFile` returns `completed: false`: Kelma's Import asks the learner what to import.
+- **Undo** (`collection.undo`) takes back the newest of KelmaConnect's own changes (notes, tags, moves, flags,
+  suspending, burying, deck renames and options, note type edits that don't move fields) and the answers given since
+  it started, in the reviewer or through the API. Deletions, imports, presets, resets and due dates can't be undone,
+  and end what Undo reaches.
+- **With Kelma Review 1.0.33** (before these were in its plugin API): renaming decks and deleting note types answer
+  `unsupportedCapability`; Browse tells only the card it shows and can't be sorted; the Add editor can't be read or
+  updated; and Undo is the reviewer's, for the last answer.
 - **Notifications** (requests without an `id`) run nothing: only reads may, and their replies would be dropped.
 
 **Used by asbplayer** marks the actions asbplayer calls, so they come first.
@@ -290,7 +296,7 @@ Where API v1 differs from Anki-Connect's (on top of the above):
 | Decks | `decks.list` | Yes |
 | Decks | `decks.get` | Yes |
 | Decks | `decks.create` | Yes |
-| Decks | `decks.update` | Yes, with a Kelma Review newer than 1.0.33 |
+| Decks | `decks.update` | Yes |
 | Decks | `decks.delete` | Yes |
 | Decks | `decks.getCounts` | Yes |
 | Deck presets | `deckPresets.list` | Yes |
@@ -306,7 +312,7 @@ Where API v1 differs from Anki-Connect's (on top of the above):
 | Note types | `noteTypes.editStructure` | Yes, but not adding, removing or moving card templates yet |
 | Note types | `noteTypes.getTemplateUsage` | Yes |
 | Note types | `noteTypes.replaceText` | Yes |
-| Note types | `noteTypes.deleteUnused` | Not yet: Kelma Review can't delete note types |
+| Note types | `noteTypes.deleteUnused` | Yes |
 | Media | `media.store` | Yes |
 | Media | `media.get` | Yes |
 | Media | `media.list` | Yes |
@@ -340,4 +346,4 @@ Where API v1 differs from Anki-Connect's (on top of the above):
 | Operation tracking | `operations.get` | Yes |
 | Operation tracking | `operations.cancel` | Yes |
 
-84 of 87 v1 methods; 9 dropped.
+85 of 87 v1 methods; 9 dropped.

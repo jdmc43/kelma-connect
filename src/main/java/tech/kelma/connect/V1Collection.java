@@ -14,6 +14,7 @@ import tech.kelma.plugin.KelmaCardInfo;
 import tech.kelma.plugin.KelmaDeck;
 import tech.kelma.plugin.KelmaPluginException;
 import tech.kelma.plugin.KelmaReview;
+import tech.kelma.plugin.KelmaStudyDay;
 
 /**
  * API v1's profiles, collection, review history and statistics. Profiles are Kelma's accounts on this device;
@@ -131,13 +132,22 @@ final class V1Collection {
         return result;
     }
 
-    /** Kelma Review undoes in its reviewer: the last answer. */
+    /**
+     * Kelma's Undo for plugins: the newest of KelmaConnect's own changes and the answers given since it started.
+     * Kelma Review 1.0.33 has only the reviewer's Undo, for the last answer.
+     */
     private Object undo() {
-        if (!context.screens.undo()) {
-            throw V1Error.invalidState("There is nothing to undo: Kelma Review undoes answers in its reviewer.");
+        String undone;
+        try {
+            undone = context.collection.undo();
+        } catch (LinkageError older) {
+            undone = context.screens.undo() ? "Answer" : null;
+        }
+        if (undone == null) {
+            throw V1Error.invalidState("There is nothing to undo.");
         }
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("label", "Undo answer");
+        result.put("label", "Undo " + undone.toLowerCase(java.util.Locale.ROOT));
         result.put("changed", true);
         return result;
     }
@@ -221,14 +231,24 @@ final class V1Collection {
         return result;
     }
 
-    /** Today's answers. Kelma's day starts at the learner's day-start hour, which plugins don't see: midnight. */
+    /** Today's answers, by the learner's study day (Kelma Review 1.0.33 doesn't tell plugins it: local midnight). */
     private Map<String, Object> today() {
-        ZoneId zone = ZoneId.systemDefault();
-        LocalDate day = LocalDate.now(zone);
+        String day;
+        long next;
+        try {
+            KelmaStudyDay studyDay = context.collection.studyDay();
+            day = studyDay.getDate();
+            next = studyDay.getNextDayAtMillis();
+        } catch (LinkageError older) {
+            ZoneId zone = ZoneId.systemDefault();
+            LocalDate date = LocalDate.now(zone);
+            day = date.toString();
+            next = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("count", context.collection.reviewedToday());
-        result.put("day", day.toString());
-        result.put("nextDayAt", V1Records.timestamp(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()));
+        result.put("day", day);
+        result.put("nextDayAt", V1Records.timestamp(next));
         return result;
     }
 
