@@ -71,6 +71,9 @@ public interface KelmaCollection {
 
     void deleteDeck(String name);
 
+    /** Kelma Review 1.0.34 and later. */
+    void renameDeck(String from, String to);
+
     void saveDeckOptions(String deck, KelmaDeckOptions options);
 
     KelmaPreset createPreset(String name, KelmaDeckOptions options);

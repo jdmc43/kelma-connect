@@ -12,9 +12,9 @@ import java.util.Map;
 
 /**
  * KelmaConnect's settings, with Anki-Connect's names and defaults: the address and port it listens on, an optional
- * API key, and the browser origins allowed ({@code webCorsOriginList}) or never asked about
- * ({@code ignoreOriginList}). They are kept as JSON in {@code ~/.kelma-connect/config.json}; an origin allowed in
- * Kelma Review is added to the file.
+ * API key, the browser origins allowed ({@code webCorsOriginList}) or never asked about ({@code ignoreOriginList}),
+ * and a file to log requests and replies to ({@code apiLogPath}). They are kept as JSON in
+ * {@code ~/.kelma-connect/config.json}; an origin allowed in Kelma Review is added to the file.
  */
 final class Settings {
     static final int API_VERSION = 6;
@@ -24,6 +24,7 @@ final class Settings {
     String apiKey;
     List<String> webCorsOriginList = new ArrayList<>(List.of("http://localhost"));
     List<String> ignoreOriginList = new ArrayList<>();
+    String apiLogPath;
 
     private final Path file;
 
@@ -62,6 +63,9 @@ final class Settings {
         }
         settings.webCorsOriginList = strings(map.get("webCorsOriginList"), settings.webCorsOriginList);
         settings.ignoreOriginList = strings(map.get("ignoreOriginList"), settings.ignoreOriginList);
+        if (map.get("apiLogPath") instanceof String log && !log.isBlank()) {
+            settings.apiLogPath = log;
+        }
         return settings;
     }
 
@@ -86,6 +90,7 @@ final class Settings {
         json.put("apiKey", apiKey);
         json.put("webCorsOriginList", webCorsOriginList);
         json.put("ignoreOriginList", ignoreOriginList);
+        json.put("apiLogPath", apiLogPath);
         Files.createDirectories(file.getParent());
         Path temp = Files.createTempFile(file.getParent(), ".config", ".tmp");
         Files.writeString(temp, Json.write(json) + "\n", StandardCharsets.UTF_8);
