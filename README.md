@@ -38,8 +38,9 @@ type. [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) tracks each one, starting w
 Anki-Connect uses the same port. If Anki is open with Anki-Connect, close it, or give KelmaConnect another port
 (below).
 
-**Browser extensions** such as asbplayer ask for permission first: Kelma Review asks you whether to let the app use
-KelmaConnect (Allow, Not now, Never). **KelmaConnect: status** (Cmd/Ctrl+K) shows the address and the allowed apps.
+**Browser extensions** such as asbplayer and Yomitan need your permission once: the first time one connects, Kelma
+Review asks whether to let it use KelmaConnect (Allow, Not now, Never). Until you choose Allow, the app shows
+"Kelma Review is asking whether … may use KelmaConnect"; after Allow, try again in the app. **KelmaConnect: status** (Cmd/Ctrl+K) shows the address and the allowed apps.
 
 ## Settings
 
