@@ -9,7 +9,8 @@ import tech.kelma.plugin.KelmaTemplate;
 
 /**
  * Anki-Connect's note type (model) changes, made with Kelma's note type editor: templates, styling and fields.
- * Kelma's editor doesn't add, remove or reorder card templates, so neither does KelmaConnect.
+ * Adding a card template makes its cards and removing one deletes them (Kelma Review 1.0.34 and later); Kelma
+ * keeps templates in the order they were added, so they aren't repositioned.
  */
 final class ModelEditActions {
     private final Lookups lookups;
@@ -42,6 +43,22 @@ final class ModelEditActions {
                     new KelmaNoteTypeEdit.SetTemplate(index, name, template.getFront(), template.getBack())));
             return null;
         }));
+        api.register("modelTemplateAdd", (params, call) -> Lookups.kelma(() -> {
+            KelmaNoteType type = lookups.modelNamed(params.raw("modelName"));
+            Map<?, ?> template = object(params.raw("template"), "template");
+            String name = text(template.get("Name"), "Name");
+            if (type.getTemplates().stream().anyMatch(each -> each.getName().equals(name))) {
+                throw new ActionError("Template name already exists: " + name);
+            }
+            templateEdit(type, new KelmaNoteTypeEdit.AddTemplate(name, side(template.get("Front"), ""),
+                    side(template.get("Back"), "")));
+            return null;
+        }));
+        api.register("modelTemplateRemove", (params, call) -> Lookups.kelma(() -> {
+            KelmaNoteType type = lookups.modelNamed(params.raw("modelName"));
+            templateEdit(type, new KelmaNoteTypeEdit.DeleteTemplate(template(type, params.text("templateName"))));
+            return null;
+        }));
         api.register("modelFieldRename", (params, call) -> Lookups.kelma(() -> {
             String from = params.text("oldFieldName");
             String to = params.text("newFieldName");
@@ -61,6 +78,15 @@ final class ModelEditActions {
                     List.of(new KelmaNoteTypeEdit.DeleteField(params.text("fieldName"))));
             return null;
         }));
+    }
+
+    /** A template added or removed, which Kelma Review 1.0.33's editor can't do. */
+    private void templateEdit(KelmaNoteType type, KelmaNoteTypeEdit edit) {
+        try {
+            edit(type, List.of(edit));
+        } catch (LinkageError older) {
+            throw new ActionError("Adding and removing card templates needs a newer Kelma Review");
+        }
     }
 
     private void edit(KelmaNoteType type, List<KelmaNoteTypeEdit> edits) {

@@ -112,7 +112,7 @@ class V1ApiTest {
         Map<?, ?> description = v1.map("api.describe", null);
         assertEquals(1L, ((Number) description.get("apiMajor")).longValue());
         List<?> methods = (List<?>) description.get("methods");
-        assertEquals(96 - 11, methods.size(), "every method but the 9 dropped and 2 not done yet");
+        assertEquals(96 - 11, methods.size(), "every method but the 11 dropped");
         Map<?, ?> search = (Map<?, ?>) ((Map<?, ?>) ((Map<?, ?>) description.get("schema")).get("methods"))
                 .get("notes.search");
         assertEquals(List.of("query"), search.get("required"));

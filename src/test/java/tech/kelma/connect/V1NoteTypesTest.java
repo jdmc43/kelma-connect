@@ -88,9 +88,16 @@ class V1NoteTypesTest {
         assertEquals("validationFailed", ((Map<?, ?>) repeat.get("data")).get("type"));
         assertEquals(1L, ((Number) ((Map<?, ?>) repeat.get("data")).get("index")).longValue());
         assertEquals(3, v1.kelma.noteTypes.get(0).getFields().size(), "nothing is saved when an edit fails");
+        Map<?, ?> reversed = v1.map("noteTypes.editStructure", "{\"noteType\":{\"name\":\"Basic\"},\"edits\":["
+                + "{\"op\":\"addTemplate\",\"template\":{\"name\":\"Reverse\",\"questionHtml\":\"{{Meaning}}\","
+                + "\"answerHtml\":\"{{Front}}\"}},{\"op\":\"removeTemplate\",\"name\":\"Recall\"}]}");
+        assertEquals(List.of("Reverse"), ((List<?>) reversed.get("templates")).stream()
+                .map(template -> ((Map<?, ?>) template).get("name")).toList());
         assertTrue(v1.error("noteTypes.editStructure", "{\"noteType\":{\"name\":\"Basic\"},\"edits\":["
-                + "{\"op\":\"addTemplate\",\"template\":{\"name\":\"R\",\"questionHtml\":\"\",\"answerHtml\":\"\"}}]}")
-                .startsWith("unsupportedCapability"));
+                + "{\"op\":\"addTemplate\",\"index\":0,\"template\":{\"name\":\"R\",\"questionHtml\":\"\","
+                + "\"answerHtml\":\"\"}}]}").startsWith("validationFailed: Kelma adds a card template last"));
+        assertTrue(v1.error("noteTypes.editStructure", "{\"noteType\":{\"name\":\"Basic\"},\"edits\":["
+                + "{\"op\":\"moveTemplate\",\"name\":\"Reverse\",\"index\":0}]}").startsWith("unsupportedCapability"));
         assertTrue(v1.error("noteTypes.editStructure", "{\"noteType\":{\"name\":\"Basic\"},\"edits\":["
                 + "{\"op\":\"removeField\",\"name\":\"Front\"},{\"op\":\"removeField\",\"name\":\"Meaning\"},"
                 + "{\"op\":\"removeField\",\"name\":\"Audio\"}]}").startsWith("validationFailed: A note type needs"));

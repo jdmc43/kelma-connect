@@ -284,4 +284,73 @@ public abstract class KelmaNoteTypeEdit {
                     + ")";
         }
     }
+
+    /** A new card template, last; its cards are made with it. Kelma Review 1.0.34 and later. */
+    public static final class AddTemplate extends KelmaNoteTypeEdit {
+        private final String name;
+        private final String front;
+        private final String back;
+
+        public AddTemplate(String name, String front, String back) {
+            this.name = name;
+            this.front = front;
+            this.back = back;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public String getFront() {
+            return front;
+        }
+
+        public String getBack() {
+            return back;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof AddTemplate other && Objects.equals(name, other.name)
+                    && Objects.equals(front, other.front) && Objects.equals(back, other.back);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(name, front, back);
+        }
+
+        @Override
+        public String toString() {
+            return "AddTemplate(name=" + name + ", front=" + front + ", back=" + back + ")";
+        }
+    }
+
+    /** Template [index] (from 0) removed, and its cards deleted. Kelma Review 1.0.34 and later. */
+    public static final class DeleteTemplate extends KelmaNoteTypeEdit {
+        private final int index;
+
+        public DeleteTemplate(int index) {
+            this.index = index;
+        }
+
+        public int getIndex() {
+            return index;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof DeleteTemplate other && index == other.index;
+        }
+
+        @Override
+        public int hashCode() {
+            return Integer.hashCode(index);
+        }
+
+        @Override
+        public String toString() {
+            return "DeleteTemplate(index=" + index + ")";
+        }
+    }
 }

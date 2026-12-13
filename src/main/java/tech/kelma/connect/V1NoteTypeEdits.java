@@ -9,8 +9,9 @@ import tech.kelma.plugin.KelmaTemplate;
 
 /**
  * {@code noteTypes.editStructure}: the edits are checked in order on a copy of the note type's fields and templates,
- * then saved together with Kelma's note type editor, which keeps each card with its template. Kelma Review's editor
- * doesn't add, remove or reorder card templates yet; editing one (its name, question and answer) works.
+ * then saved together with Kelma's note type editor, which keeps each card with its template. A template is added
+ * last (its cards are made with it) or removed with its cards; Kelma keeps templates in the order they were added,
+ * so they aren't moved.
  */
 final class V1NoteTypeEdits {
     private static final String[] FIELD_PATCH = {"name", "fontFamily", "fontSize", "description", "sticky", "rtl",
@@ -47,7 +48,12 @@ final class V1NoteTypeEdits {
                 throw failed.with("index", i);
             }
         }
-        return V1Records.noteType(changes.isEmpty() ? type : context.collection.editNoteType(type.getId(), changes));
+        try {
+            return V1Records.noteType(changes.isEmpty() ? type
+                    : context.collection.editNoteType(type.getId(), changes));
+        } catch (LinkageError older) {
+            throw V1Error.unsupported("Adding and removing card templates needs a newer Kelma Review.");
+        }
     }
 
     /** The Kelma edit for one, or null when it changes nothing Kelma keeps. */
@@ -110,8 +116,31 @@ final class V1NoteTypeEdits {
                 templates.set(index, new KelmaTemplate(name, question, answer));
                 return new KelmaNoteTypeEdit.SetTemplate(index, name, question, answer);
             }
-            case "addTemplate", "moveTemplate", "removeTemplate" -> throw V1Error.unsupported(
-                    "Kelma Review's note type editor doesn't add, remove or reorder card templates yet.");
+            case "addTemplate" -> {
+                V1Params edit = V1Params.nested(value, at, "op", "template", "index");
+                KelmaTemplate template = V1NoteTypes.template(edit.raw("template"), at + "/template");
+                if (edit.has("index") && edit.integer("index", 0, 0, Integer.MAX_VALUE) != templates.size()) {
+                    throw V1Error.validationFailed("Kelma adds a card template last.");
+                }
+                for (KelmaTemplate each : templates) {
+                    if (V1NoteTypes.templateKey(each.getName()).equals(V1NoteTypes.templateKey(template.getName()))) {
+                        throw V1Error.validationFailed("There is a card template named " + each.getName() + ".");
+                    }
+                }
+                templates.add(template);
+                return new KelmaNoteTypeEdit.AddTemplate(template.getName(), template.getFront(), template.getBack());
+            }
+            case "removeTemplate" -> {
+                V1Params edit = V1Params.nested(value, at, "op", "name");
+                int index = template(edit.text("name"), templates);
+                if (templates.size() == 1) {
+                    throw V1Error.validationFailed("A note type needs a card template.");
+                }
+                templates.remove(index);
+                return new KelmaNoteTypeEdit.DeleteTemplate(index);
+            }
+            case "moveTemplate" ->
+                throw V1Error.unsupported("Kelma keeps card templates in the order they were added.");
             default -> throw V1Params.missing(at + "/op", "addField, updateField, moveField, removeField, "
                     + "addTemplate, updateTemplate, moveTemplate or removeTemplate");
         }
