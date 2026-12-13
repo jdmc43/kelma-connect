@@ -264,6 +264,14 @@ final class FakeKelma implements KelmaCollection {
         decks.removeIf(name::equalsIgnoreCase);
     }
 
+    @Override
+    public void renameDeck(String from, String to) {
+        decks.replaceAll(deck -> deck.equals(from) || deck.startsWith(from + "::") ? to + deck.substring(from.length())
+                : deck);
+        cards.values().stream().filter(card -> card.getDeck().equals(from)).map(KelmaCardInfo::getId).toList()
+                .forEach(id -> moveCards(List.of(id), to));
+    }
+
     // Deck options: a deck uses a preset (by id) or has options of its own.
     static final KelmaDeckOptions DEFAULTS = new KelmaDeckOptions(20, 200, List.of(1, 10), List.of(10), 0.9, 36_500, 60,
             true, true, true, false, true);

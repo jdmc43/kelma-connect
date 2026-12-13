@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import tech.kelma.connect.OptionGroups.Group;
 import tech.kelma.plugin.KelmaDeck;
 import tech.kelma.plugin.KelmaDeckCounts;
 import tech.kelma.plugin.KelmaDeckOptions;
@@ -20,15 +21,17 @@ final class DeckConfigActions {
     private static final long DEFAULT_GROUP = 1;
 
     private final Lookups lookups;
+    private final OptionGroups groups;
 
     DeckConfigActions(Lookups lookups) {
         this.lookups = lookups;
+        this.groups = new OptionGroups(lookups.collection);
     }
 
     void registerInto(LegacyApi api) {
         api.register("getDeckConfig", (params, call) -> Lookups.kelma(() -> {
             Group group = groupOfDeck(params.text("deck"));
-            return group == null ? (Object) false : group.record();
+            return group == null ? (Object) false : record(group);
         }));
         api.register("saveDeckConfig", (params, call) -> Lookups.kelma(() -> save(params.raw("config"))));
         api.register("setDeckConfigId", (params, call) -> Lookups.kelma(() ->
@@ -37,63 +40,43 @@ final class DeckConfigActions {
                 params.has("cloneFrom") ? Params.integer(params.raw("cloneFrom"), "cloneFrom") : DEFAULT_GROUP)));
         api.register("removeDeckConfigId", (params, call) -> Lookups.kelma(() -> {
             Group group = group(Params.integer(params.raw("configId"), "configId"));
-            if (group == null || group.preset == null) {
+            if (group == null || group.preset() == null) {
                 return false;
             }
-            lookups.collection.deletePreset(group.preset.getId());
+            lookups.collection.deletePreset(group.preset().getId());
             return true;
         }));
         api.register("getDeckStats", (params, call) -> Lookups.kelma(() -> stats(params.list("decks"))));
     }
 
-    /** A deck options group: a preset, or one deck's own options. */
-    private record Group(long id, String name, KelmaPreset preset, String deck, KelmaDeckOptions options) {
-        Map<String, Object> record() {
-            Map<String, Object> record = new LinkedHashMap<>();
-            record.put("id", id);
-            record.put("name", name);
-            record.put("new", Map.of("perDay", options.getNewCardsPerDay(),
-                    "delays", options.getLearningStepsMinutes(), "bury", options.getBuryNewSiblings()));
-            record.put("rev", Map.of("perDay", options.getMaximumReviewsPerDay(),
-                    "maxIvl", options.getMaximumIntervalDays(), "bury", options.getBuryReviewSiblings()));
-            record.put("lapse", Map.of("delays", options.getRelearningStepsMinutes()));
-            record.put("maxTaken", options.getMaximumAnswerSeconds());
-            record.put("autoplay", options.getAutoplayAudio());
-            record.put("buryInterdayLearning", options.getBuryInterdayLearningSiblings());
-            record.put("desiredRetention", options.getDesiredRetention());
-            return record;
-        }
-    }
-
-    private static Group of(KelmaPreset preset) {
-        return new Group(Ids.of(preset.getId()), preset.getName(), preset, null, preset.getOptions());
+    /** A group as Anki-Connect's {@code getDeckConfig} gives it. */
+    private static Map<String, Object> record(Group group) {
+        KelmaDeckOptions options = group.options();
+        Map<String, Object> record = new LinkedHashMap<>();
+        record.put("id", group.id());
+        record.put("name", group.name());
+        record.put("new", Map.of("perDay", options.getNewCardsPerDay(),
+                "delays", options.getLearningStepsMinutes(), "bury", options.getBuryNewSiblings()));
+        record.put("rev", Map.of("perDay", options.getMaximumReviewsPerDay(),
+                "maxIvl", options.getMaximumIntervalDays(), "bury", options.getBuryReviewSiblings()));
+        record.put("lapse", Map.of("delays", options.getRelearningStepsMinutes()));
+        record.put("maxTaken", options.getMaximumAnswerSeconds());
+        record.put("autoplay", options.getAutoplayAudio());
+        record.put("buryInterdayLearning", options.getBuryInterdayLearningSiblings());
+        record.put("desiredRetention", options.getDesiredRetention());
+        return record;
     }
 
     private KelmaDeck deck(String name) {
-        return lookups.collection.decks().stream().filter(deck -> deck.getName().equalsIgnoreCase(name))
-                .findFirst().orElse(null);
+        return groups.deck(name);
     }
 
     private Group groupOfDeck(String name) {
-        KelmaDeck deck = deck(name);
-        if (deck == null) {
-            return null;
-        }
-        if (deck.getPresetId() != null) {
-            return group(Ids.of(deck.getPresetId()));
-        }
-        return new Group(Ids.of(deck.getName()), deck.getName(), null, deck.getName(),
-                lookups.collection.deckOptions(deck.getName()));
+        return groups.ofDeck(name);
     }
 
     private Group group(long id) {
-        for (KelmaPreset preset : lookups.collection.presets()) {
-            if (Ids.of(preset.getId()) == id) {
-                return of(preset);
-            }
-        }
-        return lookups.collection.decks().stream().filter(deck -> Ids.of(deck.getName()) == id).findFirst()
-                .filter(deck -> deck.getPresetId() == null).map(deck -> groupOfDeck(deck.getName())).orElse(null);
+        return groups.find(id);
     }
 
     /** Patches a group with the settings given; the rest stay. False when Kelma refuses the change. */
@@ -106,18 +89,18 @@ final class DeckConfigActions {
             return false;
         }
         try {
-            KelmaDeckOptions options = patched(group.options, patch);
-            String name = patch.get("name") instanceof String text ? text.trim() : group.name;
-            boolean renamed = !name.equals(group.name);
-            if (renamed && (group.preset == null || nameTaken(name, group.preset.getId()))) {
+            KelmaDeckOptions options = patched(group.options(), patch);
+            String name = patch.get("name") instanceof String text ? text.trim() : group.name();
+            boolean renamed = !name.equals(group.name());
+            if (renamed && (group.preset() == null || nameTaken(name, group.preset().getId()))) {
                 return false;
             }
-            if (group.preset == null) {
-                lookups.collection.saveDeckOptions(group.deck, options);
+            if (group.preset() == null) {
+                lookups.collection.saveDeckOptions(group.deck(), options);
             } else {
-                lookups.collection.updatePreset(group.preset.getId(), options);
+                lookups.collection.updatePreset(group.preset().getId(), options);
                 if (renamed) {
-                    lookups.collection.renamePreset(group.preset.getId(), name);
+                    lookups.collection.renamePreset(group.preset().getId(), name);
                 }
             }
             return true;
@@ -178,10 +161,10 @@ final class DeckConfigActions {
         if (group == null || decks.contains(null)) {
             return false;
         }
-        if (group.preset == null && decks.stream().anyMatch(deck -> !deck.getName().equals(group.deck))) {
+        if (group.preset() == null && decks.stream().anyMatch(deck -> !deck.getName().equals(group.deck()))) {
             return false;
         }
-        String presetId = group.preset == null ? null : group.preset.getId();
+        String presetId = group.preset() == null ? null : group.preset().getId();
         decks.forEach(deck -> lookups.collection.assignPreset(deck.getName(), presetId));
         return true;
     }
@@ -196,8 +179,8 @@ final class DeckConfigActions {
             if (group == null) {
                 return false;
             }
-            made = group.preset == null ? lookups.collection.createPreset(name, group.options)
-                    : lookups.collection.clonePreset(group.preset.getId(), name);
+            made = group.preset() == null ? lookups.collection.createPreset(name, group.options())
+                    : lookups.collection.clonePreset(group.preset().getId(), name);
         }
         return Ids.of(made.getId());
     }

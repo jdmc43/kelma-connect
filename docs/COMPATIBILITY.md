@@ -5,13 +5,14 @@ to Kelma Review (107 of 122 legacy actions and 87 of 96 v1 methods), as Anki-Con
 ([legacy](https://github.com/FooSoft/anki-connect/blob/master/API_LEGACY.md),
 [v1](https://github.com/FooSoft/anki-connect/blob/master/API_V1.md)). This page tracks the way there.
 
-**Dropped** actions and methods are those that only make sense inside Anki. They answer as Anki-Connect does for
-a name it doesn't know (`unsupported action`, or JSON-RPC's unknown method), and `apiReflect` and `api.describe`
-don't list them. Where an action that stays carries Anki-only fields, such as ease in card information or Anki's
-deck-option settings, the reply leaves those fields out.
+**Dropped** actions and methods are those that only make sense inside Anki. A legacy action answers as Anki-Connect
+does for a name it doesn't know (`unsupported action`), and `apiReflect` doesn't list it. An API v1 method answers
+`unsupportedCapability` (1006) with the reason, and `api.describe` lists it only among the unsupported. Where an
+action that stays carries Anki-only fields, such as ease in card information or Anki's deck-option settings, the
+reply leaves those fields out.
 
 The collection actions use Kelma Review's plugin collection API and Browse's Anki search syntax, both in Kelma Review
-1.0.33. Those not done yet answer `unsupported action`, as Anki-Connect does for an action it doesn't know.
+1.0.33. Those not done yet answer `unsupported action` (legacy) or `unsupportedCapability` (v1).
 
 Where KelmaConnect differs from Anki-Connect so far:
 - **Numbers:** Kelma names a note by its guid and a deck by its name, so their numbers are derived from those (53
@@ -59,6 +60,35 @@ Where KelmaConnect differs from Anki-Connect so far:
 - **Media:** a file whose name the collection already uses for other content is stored under a new name, which the
   reply (and a note's reference) uses; Kelma doesn't overwrite media, so `deleteExisting: true` does the same.
 
+Where API v1 differs from Anki-Connect's (on top of the above):
+- **Ids** are the legacy API's numbers as decimal strings; a deck preset's is its options group's number.
+- **Sessions:** one per Kelma account. Switching accounts restarts KelmaConnect, so a session (with its cursors and
+  state tokens) ends there; the `profiles.switch` operation is finished by the KelmaConnect that starts.
+- **Scheduling:** Kelma schedules with FSRS only. A card's `sm2EasePermille` is 0 and `fsrsMemory` is its FSRS
+  memory; a new card's due is `{"kind":"position","position":0}` (Kelma doesn't number new cards). Learning steps
+  aren't counted (`remainingSteps` 0, `learningIntervalSeconds` null). State tokens stop matching when the card
+  changes, the account switches or the day turns. `scheduling.answer` caps the time taken at the deck's answer
+  limit. `scheduling.getQueue` reads the deck the reviewer shows, or the last one opened with
+  `application.navigate`. `scheduling.reset` always starts the card as new and keeps its counts. Kelma's day starts
+  at the learner's day-start hour, which plugins don't see: `statistics.getToday` gives local midnight.
+- **Decks** are all normal. `decks.getCounts` without subdecks takes their counts from the deck's. Renaming a deck
+  (`decks.update`) needs a Kelma Review newer than 1.0.33.
+- **Deck presets** are the legacy groups: a deck's own options show as a preset named as the deck, which can be read
+  and changed and given back to its deck, but not shared, renamed or deleted. Settings are those `getDeckConfig`
+  gives, by v1's names; a patch may name Anki's others (each is checked), which Kelma leaves alone.
+  `rescheduleFsrs` is accepted; Kelma doesn't reschedule cards when options change.
+- **Note types:** Anki's display settings (field fonts, descriptions, Browse appearance) are accepted and not kept;
+  `sortField` must be the first field, LaTeX settings empty, and a template's `deck` null. `noteTypes.editStructure`
+  doesn't add, remove or move card templates yet.
+- **Media:** a name holding a different file gets a new name; `collision: "replace"` works only before the file
+  has synced.
+- **Browser, editors and reviewer:** Browse selects one card (the first asked for) and can't be sorted by plugins.
+  Editors are Kelma's (`variant: "custom"`); the Add screen doesn't tell plugins its draft, so an Add editor's state
+  is what KelmaConnect last put there. The reviewer's state token also covers the side shown. `collection.undo` is
+  the reviewer's Undo of the last answer. `application.importFile` returns `completed: false`: Kelma's Import asks
+  the learner what to import.
+- **Notifications** (requests without an `id`) run nothing: only reads may, and their replies would be dropped.
+
 **Used by asbplayer** marks the actions asbplayer calls, so they come first.
 
 ## Transport and protocol
@@ -73,8 +103,11 @@ Where KelmaConnect differs from Anki-Connect so far:
 | Permission prompt | Yes: Kelma's dialog asks "Let another app use KelmaConnect?" (Allow, Not now, Never) and waits for the answer; Never puts the origin in `ignoreOriginList` |
 | 128 MiB legacy bodies, 413 beyond | Yes |
 | `multi`: in order, each item's own version and key, 16 levels | Yes |
-| `apiLogPath` | Not yet |
-| API v1 at `/api/v1` (JSON-RPC 2.0) | Not yet |
+| `apiLogPath`: each request and its reply appended to the file | Yes |
+| API v1 at `/api/v1`: JSON-RPC 2.0, named parameters, batches of 100, notifications (204) | Yes |
+| API v1 `apiKey` as `Authorization: Bearer`; `access.requestPermission` exempt | Yes |
+| API v1 rejections with empty bodies: 405 (not POST), 413 (over 16 MiB), 403 (origin), 401 (key) | Yes |
+| API v1 operations (`operations.get`, `operations.cancel`), cursors, sessions, `api.execute` | Yes |
 | A GET without a body | To check against Anki-Connect by a black-box test |
 
 ## Legacy actions
@@ -210,101 +243,101 @@ Where KelmaConnect differs from Anki-Connect so far:
 
 | Group | Method | Status |
 |---|---|---|
-| Discovery and ordered execution | `api.describe` | Not yet |
-| Discovery and ordered execution | `api.execute` | Not yet |
-| Access permissions | `access.requestPermission` | Not yet |
-| Profiles | `profiles.list` | Not yet |
-| Profiles | `profiles.getActive` | Not yet |
-| Profiles | `profiles.switch` | Not yet |
-| Collection lifecycle | `collection.get` | Not yet |
-| Collection lifecycle | `collection.sync` | Not yet |
+| Discovery and ordered execution | `api.describe` | Yes |
+| Discovery and ordered execution | `api.execute` | Yes |
+| Access permissions | `access.requestPermission` | Yes |
+| Profiles | `profiles.list` | Yes |
+| Profiles | `profiles.getActive` | Yes |
+| Profiles | `profiles.switch` | Yes |
+| Collection lifecycle | `collection.get` | Yes |
+| Collection lifecycle | `collection.sync` | Yes |
 | Collection lifecycle | `collection.refresh` | Dropped: rereads Anki's collection after another program changed it; Kelma's is never stale that way |
 | Collection lifecycle | `collection.checkIntegrity` | Dropped: Kelma has no Check Database |
-| Collection lifecycle | `collection.undo` | Not yet |
-| Notes | `notes.get` | Not yet |
-| Notes | `notes.getMany` | Not yet |
-| Notes | `notes.search` | Not yet |
-| Notes | `notes.validate` | Not yet |
-| Notes | `notes.validateMany` | Not yet |
-| Notes | `notes.create` | Not yet |
-| Notes | `notes.createMany` | Not yet |
-| Notes | `notes.update` | Not yet |
-| Notes | `notes.delete` | Not yet |
+| Collection lifecycle | `collection.undo` | Yes |
+| Notes | `notes.get` | Yes |
+| Notes | `notes.getMany` | Yes |
+| Notes | `notes.search` | Yes |
+| Notes | `notes.validate` | Yes |
+| Notes | `notes.validateMany` | Yes |
+| Notes | `notes.create` | Yes |
+| Notes | `notes.createMany` | Yes |
+| Notes | `notes.update` | Yes |
+| Notes | `notes.delete` | Yes |
 | Notes | `notes.planConversion` | Dropped: Kelma can't move a note to another note type (dropped for 1.0) |
 | Notes | `notes.convert` | Dropped: Kelma can't move a note to another note type (dropped for 1.0) |
 | Notes | `notes.findEmpty` | Dropped: Kelma has no empty-cards tool |
-| Tags | `tags.list` | Not yet |
-| Tags | `tags.add` | Not yet |
-| Tags | `tags.remove` | Not yet |
-| Tags | `tags.replace` | Not yet |
+| Tags | `tags.list` | Yes |
+| Tags | `tags.add` | Yes |
+| Tags | `tags.remove` | Yes |
+| Tags | `tags.replace` | Yes |
 | Tags | `tags.deleteUnused` | Dropped: Kelma's tags exist only on notes, so none can be unused |
-| Cards | `cards.get` | Not yet |
-| Cards | `cards.getMany` | Not yet |
-| Cards | `cards.search` | Not yet |
-| Cards | `cards.render` | Not yet |
-| Cards | `cards.move` | Not yet |
-| Cards | `cards.setSuspended` | Not yet |
-| Cards | `cards.setFlags` | Not yet |
-| Scheduling | `scheduling.get` | Not yet |
-| Scheduling | `scheduling.getQueue` | Not yet |
-| Scheduling | `scheduling.predict` | Not yet |
-| Scheduling | `scheduling.getDue` | Not yet |
-| Scheduling | `scheduling.answer` | Not yet |
-| Scheduling | `scheduling.answerMany` | Not yet |
+| Cards | `cards.get` | Yes |
+| Cards | `cards.getMany` | Yes |
+| Cards | `cards.search` | Yes |
+| Cards | `cards.render` | Yes |
+| Cards | `cards.move` | Yes |
+| Cards | `cards.setSuspended` | Yes |
+| Cards | `cards.setFlags` | Yes |
+| Scheduling | `scheduling.get` | Yes |
+| Scheduling | `scheduling.getQueue` | Yes |
+| Scheduling | `scheduling.predict` | Yes |
+| Scheduling | `scheduling.getDue` | Yes |
+| Scheduling | `scheduling.answer` | Yes |
+| Scheduling | `scheduling.answerMany` | Yes |
 | Scheduling | `scheduling.repositionNewCards` | Not yet |
-| Scheduling | `scheduling.reset` | Not yet |
-| Scheduling | `scheduling.setDueDate` | Not yet |
-| Decks | `decks.list` | Not yet |
-| Decks | `decks.get` | Not yet |
-| Decks | `decks.create` | Not yet |
-| Decks | `decks.update` | Not yet |
-| Decks | `decks.delete` | Not yet |
-| Decks | `decks.getCounts` | Not yet |
-| Deck presets | `deckPresets.list` | Not yet |
-| Deck presets | `deckPresets.get` | Not yet |
-| Deck presets | `deckPresets.create` | Not yet |
-| Deck presets | `deckPresets.update` | Not yet |
-| Deck presets | `deckPresets.assign` | Not yet |
-| Deck presets | `deckPresets.delete` | Not yet |
-| Note types | `noteTypes.list` | Not yet |
-| Note types | `noteTypes.get` | Not yet |
-| Note types | `noteTypes.create` | Not yet |
-| Note types | `noteTypes.update` | Not yet |
-| Note types | `noteTypes.editStructure` | Not yet |
-| Note types | `noteTypes.getTemplateUsage` | Not yet |
-| Note types | `noteTypes.replaceText` | Not yet |
-| Note types | `noteTypes.deleteUnused` | Not yet |
-| Media | `media.store` | Not yet |
-| Media | `media.get` | Not yet |
-| Media | `media.list` | Not yet |
-| Media | `media.delete` | Not yet |
+| Scheduling | `scheduling.reset` | Yes |
+| Scheduling | `scheduling.setDueDate` | Yes |
+| Decks | `decks.list` | Yes |
+| Decks | `decks.get` | Yes |
+| Decks | `decks.create` | Yes |
+| Decks | `decks.update` | Yes, with a Kelma Review newer than 1.0.33 |
+| Decks | `decks.delete` | Yes |
+| Decks | `decks.getCounts` | Yes |
+| Deck presets | `deckPresets.list` | Yes |
+| Deck presets | `deckPresets.get` | Yes |
+| Deck presets | `deckPresets.create` | Yes |
+| Deck presets | `deckPresets.update` | Yes |
+| Deck presets | `deckPresets.assign` | Yes |
+| Deck presets | `deckPresets.delete` | Yes |
+| Note types | `noteTypes.list` | Yes |
+| Note types | `noteTypes.get` | Yes |
+| Note types | `noteTypes.create` | Yes |
+| Note types | `noteTypes.update` | Yes |
+| Note types | `noteTypes.editStructure` | Yes, but not adding, removing or moving card templates yet |
+| Note types | `noteTypes.getTemplateUsage` | Yes |
+| Note types | `noteTypes.replaceText` | Yes |
+| Note types | `noteTypes.deleteUnused` | Not yet: Kelma Review can't delete note types |
+| Media | `media.store` | Yes |
+| Media | `media.get` | Yes |
+| Media | `media.list` | Yes |
+| Media | `media.delete` | Yes |
 | Media | `media.getDirectory` | Dropped: Kelma keeps media in its own storage, not a folder to drop files into |
-| Review history | `reviews.list` | Not yet |
-| Review history | `reviews.getLatestId` | Not yet |
-| Statistics | `statistics.getToday` | Not yet |
-| Statistics | `statistics.getReviewDays` | Not yet |
-| Statistics | `statistics.getSummary` | Not yet |
+| Review history | `reviews.list` | Yes |
+| Review history | `reviews.getLatestId` | Yes |
+| Statistics | `statistics.getToday` | Yes |
+| Statistics | `statistics.getReviewDays` | Yes |
+| Statistics | `statistics.getSummary` | Yes |
 | Statistics | `statistics.getHtml` | Dropped: Anki's HTML statistics report; Kelma's statistics are its own |
-| Package import and export | `packages.import` | Not yet |
-| Package import and export | `packages.export` | Not yet |
-| Browser | `browser.open` | Not yet |
-| Browser | `browser.getSelection` | Not yet |
-| Browser | `browser.select` | Not yet |
-| Editors | `editors.openNote` | Not yet |
-| Editors | `editors.openAdd` | Not yet |
-| Editors | `editors.updateDraft` | Not yet |
-| Reviewer | `reviewer.get` | Not yet |
-| Reviewer | `reviewer.startTimer` | Not yet |
-| Reviewer | `reviewer.showQuestion` | Not yet |
-| Reviewer | `reviewer.showAnswer` | Not yet |
-| Reviewer | `reviewer.answer` | Not yet |
-| Reviewer | `reviewer.playAudio` | Not yet |
-| Application | `application.navigate` | Not yet |
-| Application | `application.importFile` | Not yet |
-| Application | `application.exit` | Not yet |
+| Package import and export | `packages.import` | Yes |
+| Package import and export | `packages.export` | Yes |
+| Browser | `browser.open` | Yes |
+| Browser | `browser.getSelection` | Yes |
+| Browser | `browser.select` | Yes |
+| Editors | `editors.openNote` | Yes |
+| Editors | `editors.openAdd` | Yes |
+| Editors | `editors.updateDraft` | Yes |
+| Reviewer | `reviewer.get` | Yes |
+| Reviewer | `reviewer.startTimer` | Yes |
+| Reviewer | `reviewer.showQuestion` | Yes |
+| Reviewer | `reviewer.showAnswer` | Yes |
+| Reviewer | `reviewer.answer` | Yes |
+| Reviewer | `reviewer.playAudio` | Yes |
+| Application | `application.navigate` | Yes |
+| Application | `application.importFile` | Yes |
+| Application | `application.exit` | Yes |
 | Advanced writes | `advanced.cards.update` | Dropped: writes Anki's raw card columns, which Kelma doesn't have |
 | Advanced writes | `advanced.reviews.import` | Not yet |
-| Operation tracking | `operations.get` | Not yet |
-| Operation tracking | `operations.cancel` | Not yet |
+| Operation tracking | `operations.get` | Yes |
+| Operation tracking | `operations.cancel` | Yes |
 
-0 of 87 v1 methods; 9 dropped.
+84 of 87 v1 methods; 9 dropped.

@@ -9,6 +9,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -16,9 +21,10 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The HTTP side, as Anki-Connect clients expect it: the legacy API at {@code /} by POST (or GET with a JSON body),
- * CORS for browser clients, and a preflight any origin may make. A browser origin that isn't allowed is answered with
- * Anki-Connect's error reply saying to allow it in Kelma Review (which asks at once), so the app can show it. Legacy
- * bodies may be 128 MiB, room for a 64 MiB media file in base64.
+ * API v1 at {@code /api/v1} by POST, CORS for browser clients, and a preflight any origin may make. A legacy request
+ * from a browser origin that isn't allowed is answered with Anki-Connect's error reply saying to allow it in Kelma
+ * Review (which asks at once), so the app can show it. Legacy bodies may be 128 MiB, room for a 64 MiB media file in
+ * base64.
  */
 final class HttpTransport implements AutoCloseable {
     static final int MAX_LEGACY_BODY = 128 << 20;
@@ -26,18 +32,21 @@ final class HttpTransport implements AutoCloseable {
     private final Settings settings;
     private final Origins origins;
     private final LegacyApi legacy;
+    private final V1Api v1;
     private final int maxBody;
     private HttpServer server;
     private ExecutorService executor;
 
-    HttpTransport(Settings settings, Origins origins, LegacyApi legacy) {
-        this(settings, origins, legacy, MAX_LEGACY_BODY);
+    HttpTransport(Settings settings, Origins origins, LegacyApi legacy, V1Api v1) {
+        this(settings, origins, legacy, v1, MAX_LEGACY_BODY);
     }
 
-    HttpTransport(Settings settings, Origins origins, LegacyApi legacy, int maxBody) {
+    /** [maxBody] bounds legacy bodies; API v1's are at most 16 MiB (or [maxBody], when smaller). */
+    HttpTransport(Settings settings, Origins origins, LegacyApi legacy, V1Api v1, int maxBody) {
         this.settings = settings;
         this.origins = origins;
         this.legacy = legacy;
+        this.v1 = v1;
         this.maxBody = maxBody;
     }
 
@@ -80,15 +89,20 @@ final class HttpTransport implements AutoCloseable {
                 exchange.sendResponseHeaders(200, -1);
                 return;
             }
+            String path = exchange.getRequestURI().getPath();
+            if (path.equals("/api/v1") && v1 != null) {
+                handleV1(exchange, origin, method);
+                return;
+            }
             if (!method.equals("POST") && !method.equals("GET")) {
                 exchange.sendResponseHeaders(405, -1);
                 return;
             }
-            if (!exchange.getRequestURI().getPath().equals("/")) {
+            if (!path.equals("/")) {
                 exchange.sendResponseHeaders(404, -1);
                 return;
             }
-            byte[] body = read(exchange.getRequestBody());
+            byte[] body = read(exchange.getRequestBody(), maxBody);
             if (body == null) {
                 send(exchange, 413, LegacyApi.envelope(null, "The request is larger than 128 MiB"));
                 return;
@@ -105,12 +119,80 @@ final class HttpTransport implements AutoCloseable {
                 send(exchange, 200, LegacyApi.envelope(null, origins.refuse(origin)));
                 return;
             }
-            send(exchange, 200, legacy.reply(request, origin));
+            Object reply = legacy.reply(request, origin);
+            log(body, reply);
+            send(exchange, 200, reply);
         }
     }
 
     private static boolean asksPermission(Object request) {
         return request instanceof Map<?, ?> body && "requestPermission".equals(body.get("action"));
+    }
+
+    /**
+     * API v1: JSON-RPC by POST. A rejection has an empty body: 405 for another method, 413 for a body over 16 MiB,
+     * 403 for an origin that isn't allowed, 401 without the API key ({@code access.requestPermission} needs
+     * neither). Replies, errors included, are 200; a reply to notifications only is 204.
+     */
+    private void handleV1(HttpExchange exchange, String origin, String method) throws IOException {
+        if (!method.equals("POST")) {
+            exchange.sendResponseHeaders(405, -1);
+            return;
+        }
+        byte[] body = read(exchange.getRequestBody(), Math.min(maxBody, V1Api.MAX_BODY));
+        if (body == null) {
+            exchange.sendResponseHeaders(413, -1);
+            return;
+        }
+        Object request = null;
+        String unparsable = null;
+        try {
+            request = Json.parse(new String(body, StandardCharsets.UTF_8));
+        } catch (Json.ParseException e) {
+            unparsable = e.getMessage();
+        }
+        boolean asks = request instanceof Map<?, ?> single && "access.requestPermission".equals(single.get("method"));
+        if (!asks && !origins.allows(origin)) {
+            exchange.sendResponseHeaders(403, -1);
+            return;
+        }
+        if (!asks && settings.requiresKey() && !bearerMatches(exchange.getRequestHeaders().getFirst("Authorization"))) {
+            exchange.sendResponseHeaders(401, -1);
+            return;
+        }
+        Object reply = unparsable != null ? V1Api.parseFailure("The request isn't JSON: " + unparsable)
+                : v1.reply(request, origin);
+        log(body, reply);
+        if (reply == null) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+        send(exchange, 200, reply);
+    }
+
+    /** Appends the request and its reply to {@code apiLogPath}, when set; logging never fails a request. */
+    private void log(byte[] request, Object reply) {
+        String path = settings.apiLogPath;
+        if (path == null) {
+            return;
+        }
+        String entry = Instant.now() + " request " + new String(request, StandardCharsets.UTF_8).strip() + "\n"
+                + Instant.now() + " reply " + (reply == null ? "(none)" : Json.write(reply)) + "\n";
+        synchronized (this) {
+            try {
+                Files.writeString(Path.of(path), entry, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                        StandardOpenOption.APPEND);
+            } catch (IOException | RuntimeException ignored) {
+                // A log that can't be written isn't the client's problem.
+            }
+        }
+    }
+
+    private boolean bearerMatches(String header) {
+        String prefix = "Bearer ";
+        return header != null && header.regionMatches(true, 0, prefix, 0, prefix.length())
+                && MessageDigest.isEqual(header.substring(prefix.length()).trim().getBytes(StandardCharsets.UTF_8),
+                settings.apiKey.getBytes(StandardCharsets.UTF_8));
     }
 
     /** Browsers may read every reply, rejections included, and preflight JSON and Authorization headers. */
@@ -129,8 +211,8 @@ final class HttpTransport implements AutoCloseable {
         }
     }
 
-    /** The body, or null when it is larger than allowed. */
-    private byte[] read(InputStream in) throws IOException {
+    /** The body, or null when it is larger than [maxBody]. */
+    private static byte[] read(InputStream in, int maxBody) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[64 << 10];
         int read;

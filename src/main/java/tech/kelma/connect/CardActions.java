@@ -173,17 +173,34 @@ final class CardActions {
     }
 
     /** Anki's days: "0" today, "3" in three days, "3-7" a day between; a final "!" (set the interval) is accepted. */
+    record DueDays(int from, int to) {
+        /** The days [text] means, or null when it isn't Anki's days. */
+        static DueDays parse(String text) {
+            Matcher matcher = DAYS.matcher(text);
+            if (!matcher.matches()) {
+                return null;
+            }
+            try {
+                int from = Integer.parseInt(matcher.group(1));
+                return new DueDays(from, matcher.group(2) == null ? from : Integer.parseInt(matcher.group(2)));
+            } catch (NumberFormatException tooLarge) {
+                return null;
+            }
+        }
+
+        /** One card's day: a day in the range, chosen at random. */
+        int day() {
+            return from >= to ? from : ThreadLocalRandom.current().nextInt(from, to + 1);
+        }
+    }
+
     private boolean setDueDate(List<Long> cards, String days) {
-        Matcher matcher = DAYS.matcher(days);
-        if (!matcher.matches()) {
+        DueDays due = DueDays.parse(days);
+        if (due == null) {
             throw new ActionError("Invalid days: " + days + " (use a number of days, such as 0, 3 or 3-7)");
         }
-        int from = Integer.parseInt(matcher.group(1));
-        int to = matcher.group(2) == null ? from : Integer.parseInt(matcher.group(2));
-        List<Long> cardIds = lookups.cardIds(existing(cards));
-        for (long cardId : cardIds) {
-            int day = from >= to ? from : ThreadLocalRandom.current().nextInt(from, to + 1);
-            lookups.collection.setDueDate(List.of(cardId), day);
+        for (long cardId : lookups.cardIds(existing(cards))) {
+            lookups.collection.setDueDate(List.of(cardId), due.day());
         }
         return true;
     }

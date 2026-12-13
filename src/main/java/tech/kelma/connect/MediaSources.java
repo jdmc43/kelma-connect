@@ -56,7 +56,7 @@ final class MediaSources {
         throw new ActionError("You must provide a \"data\", \"path\", or \"url\" field.");
     }
 
-    private static byte[] download(String url) {
+    static byte[] download(String url) {
         try {
             HttpResponse<byte[]> response = HTTP.send(
                     HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).GET().build(),
@@ -76,12 +76,23 @@ final class MediaSources {
         }
     }
 
+    /** A path on this computer; a relative one is relative to the home folder. */
+    static Path localPath(String text) {
+        Path path = Path.of(text);
+        return path.isAbsolute() ? path : Path.of(System.getProperty("user.home")).resolve(path);
+    }
+
     /** The MD5 digest Anki-Connect's {@code skipHash} compares, in lower-case hex. */
     static String md5(byte[] bytes) {
+        return digest("MD5", bytes);
+    }
+
+    /** A digest ("MD5", "SHA-256") in lower-case hex. */
+    static String digest(String algorithm, byte[] bytes) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(bytes));
+            return HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(bytes));
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Java has no MD5", e);
+            throw new IllegalStateException("Java has no " + algorithm, e);
         }
     }
 }

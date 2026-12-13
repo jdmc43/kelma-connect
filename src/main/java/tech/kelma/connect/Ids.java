@@ -35,6 +35,11 @@ final class Ids {
         }
     }
 
+    /** A note type's number for API v1, which needs a positive one: its id, or one derived from a built-in's. */
+    static long noteType(long kelmaId) {
+        return kelmaId > 0 && kelmaId <= MASK ? kelmaId : of("notetype:" + kelmaId);
+    }
+
     long note(String guid) {
         long id = of(guid);
         notes.put(id, guid);

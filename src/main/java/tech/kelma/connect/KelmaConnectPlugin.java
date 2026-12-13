@@ -17,6 +17,7 @@ import tech.kelma.plugin.KelmaPluginContext;
  */
 public final class KelmaConnectPlugin implements KelmaPlugin {
     private HttpTransport transport;
+    private V1Context v1;
     private Settings settings;
     private Origins origins;
 
@@ -35,8 +36,10 @@ public final class KelmaConnectPlugin implements KelmaPlugin {
                         + "know this app.",
                 List.of(Origins.ALLOW, Origins.NOT_NOW, Origins.NEVER)));
         LegacyApi legacy = new LegacyApi(settings, origins);
-        CollectionActions.registerAll(legacy, context.getCollection(), context.getScreens(), context.getAccounts());
-        transport = new HttpTransport(settings, origins, legacy);
+        Lookups lookups = new Lookups(context.getCollection(), new Ids());
+        CollectionActions.registerAll(legacy, lookups, context.getScreens(), context.getAccounts());
+        v1 = new V1Context(lookups, context.getScreens(), context.getAccounts(), origins, settings);
+        transport = new HttpTransport(settings, origins, legacy, V1Api.withEveryMethod(v1));
         try {
             transport.start();
             context.log("info", "KelmaConnect " + version() + " is listening on " + address() + ".");
@@ -55,6 +58,10 @@ public final class KelmaConnectPlugin implements KelmaPlugin {
         if (transport != null) {
             transport.close();
             transport = null;
+        }
+        if (v1 != null) {
+            v1.operations.close();
+            v1 = null;
         }
     }
 

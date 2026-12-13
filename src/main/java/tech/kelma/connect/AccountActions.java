@@ -37,7 +37,7 @@ final class AccountActions {
         }));
         api.register("exportPackage", (params, call) -> Lookups.kelma(() -> exportPackage(params)));
         api.register("importPackage", (params, call) -> Lookups.kelma(() -> {
-            Path path = path(params.text("path"));
+            Path path = MediaSources.localPath(params.text("path"));
             if (!Files.isRegularFile(path)) {
                 throw new ActionError("file was not found: " + path);
             }
@@ -46,7 +46,7 @@ final class AccountActions {
         }));
     }
 
-    private record Profile(String name, KelmaAccount account) {
+    record Profile(String name, KelmaAccount account) {
     }
 
     /** The open account's profile name, or null when Kelma is used without an account. */
@@ -57,7 +57,7 @@ final class AccountActions {
     }
 
     /** The accounts by name; a name on more than one server gets its server too. */
-    private List<Profile> profiles() {
+    List<Profile> profiles() {
         List<KelmaAccount> all = accounts.list();
         List<Profile> profiles = new ArrayList<>();
         for (KelmaAccount account : all) {
@@ -97,7 +97,7 @@ final class AccountActions {
         }
         byte[] apkg = lookups.collection.exportPackage(deck, params.bool("includeSched", false), true);
         try {
-            Path path = path(params.text("path"));
+            Path path = MediaSources.localPath(params.text("path"));
             if (path.getParent() != null) {
                 Files.createDirectories(path.getParent());
             }
@@ -106,12 +106,6 @@ final class AccountActions {
             throw new UncheckedIOException(failed);
         }
         return true;
-    }
-
-    /** A path on this computer; a relative one is relative to the home folder. */
-    private static Path path(String text) {
-        Path path = Path.of(text);
-        return path.isAbsolute() ? path : Path.of(System.getProperty("user.home")).resolve(path);
     }
 
     private static byte[] read(Path path) {

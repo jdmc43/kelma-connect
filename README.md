@@ -20,7 +20,12 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
   (show the answer, answer, undo, replay audio), importing a file, and quitting;
 - the protocol, with `version`, `requestPermission` (Kelma asks you in a dialog), `apiReflect` and `multi`.
 
-It needs **Kelma Review 1.0.33 or later** for Mac, Windows or Linux. Where it differs from Anki-Connect is in
+**0.7** adds Anki-Connect's API v1 at `http://127.0.0.1:8765/api/v1`: JSON-RPC 2.0 with named parameters, 84 of
+the 87 methods 1.0 will have (all but repositioning new cards, importing review history and deleting note types),
+with sessions, cursors, operations, `api.execute` and `api.describe`.
+
+It needs **Kelma Review 1.0.33 or later** for Mac, Windows or Linux (renaming decks through API v1 needs a later
+one). Where it differs from Anki-Connect is in
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 **1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma
@@ -51,9 +56,10 @@ on after changing them.
 |---|---|---|
 | `webBindAddress` | `127.0.0.1` | The address it listens on |
 | `webBindPort` | `8765` | The port |
-| `apiKey` | `null` | When set, every request but `requestPermission` must send it as `key` |
+| `apiKey` | `null` | When set, every request but `requestPermission` must send it: as `key` (legacy), or as `Authorization: Bearer` (API v1) |
 | `webCorsOriginList` | `["http://localhost"]` | Browser origins allowed; `"*"` allows all |
 | `ignoreOriginList` | `[]` | Origins never asked about |
+| `apiLogPath` | `null` | A file each request and its reply are appended to |
 
 ## Build
 

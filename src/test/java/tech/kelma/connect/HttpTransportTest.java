@@ -33,7 +33,7 @@ class HttpTransportTest {
         Settings settings = Settings.load(dir.resolve("config.json"));
         settings.webBindPort = 0;
         origins = new Origins(settings, origin -> answer.get());
-        transport = new HttpTransport(settings, origins, new LegacyApi(settings, origins), 1024);
+        transport = new HttpTransport(settings, origins, new LegacyApi(settings, origins), null, 1024);
         transport.start();
     }
 
