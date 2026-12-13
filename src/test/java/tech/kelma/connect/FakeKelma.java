@@ -23,6 +23,7 @@ import tech.kelma.plugin.KelmaPluginException;
 import tech.kelma.plugin.KelmaPreset;
 import tech.kelma.plugin.KelmaRenderedCard;
 import tech.kelma.plugin.KelmaReview;
+import tech.kelma.plugin.KelmaStudyDay;
 import tech.kelma.plugin.KelmaTemplate;
 
 /**
@@ -264,6 +265,38 @@ final class FakeKelma implements KelmaCollection {
         decks.removeIf(name::equalsIgnoreCase);
     }
 
+    @Override
+    public void deleteNoteType(long id) {
+        noteTypes.removeIf(type -> type.getId() == id);
+    }
+
+    /** What undo() answers next, and how many times it was asked. */
+    String undone;
+    int undos;
+
+    @Override
+    public String undo() {
+        undos++;
+        String what = undone;
+        undone = null;
+        return what;
+    }
+
+    KelmaStudyDay day = new KelmaStudyDay("2026-08-10", 1_786_330_800_000L, 1_786_417_200_000L);
+
+    @Override
+    public KelmaStudyDay studyDay() {
+        return day;
+    }
+
+    @Override
+    public void renameDeck(String from, String to) {
+        decks.replaceAll(deck -> deck.equals(from) || deck.startsWith(from + "::") ? to + deck.substring(from.length())
+                : deck);
+        cards.values().stream().filter(card -> card.getDeck().equals(from)).map(KelmaCardInfo::getId).toList()
+                .forEach(id -> moveCards(List.of(id), to));
+    }
+
     // Deck options: a deck uses a preset (by id) or has options of its own.
     static final KelmaDeckOptions DEFAULTS = new KelmaDeckOptions(20, 200, List.of(1, 10), List.of(10), 0.9, 36_500, 60,
             true, true, true, false, true);
@@ -406,6 +439,10 @@ final class FakeKelma implements KelmaCollection {
                 fields.add(move.getPosition(), fields.remove(field(fields, move.getName())));
             } else if (edit instanceof KelmaNoteTypeEdit.DeleteField delete) {
                 fields.remove(field(fields, delete.getName()));
+            } else if (edit instanceof KelmaNoteTypeEdit.AddTemplate add) {
+                templates.add(new KelmaTemplate(add.getName(), add.getFront(), add.getBack()));
+            } else if (edit instanceof KelmaNoteTypeEdit.DeleteTemplate delete) {
+                templates.remove(delete.getIndex());
             }
         }
         KelmaNoteType edited = new KelmaNoteType(id, name, type.getCloze(), fields, templates, css);

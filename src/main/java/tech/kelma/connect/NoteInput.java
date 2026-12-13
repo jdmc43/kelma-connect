@@ -128,7 +128,16 @@ final class NoteInput {
         String scopeDeck = scope.get("deckName") instanceof String name ? name : deck;
         boolean children = Params.bool(scope.get("checkChildren"), "checkChildren", false);
         boolean allModels = Params.bool(scope.get("checkAllModels"), "checkAllModels", false);
-        List<KelmaNoteType> types = allModels ? collection.noteTypes() : List.of(type);
+        return !duplicates(collection, allModels ? collection.noteTypes() : List.of(type), first,
+                inDeck ? scopeDeck : null, children).isEmpty();
+    }
+
+    /**
+     * The notes of [types] whose first field is [first] (compared as plain text), anywhere or (when [deck] isn't
+     * null) with a card in [deck], or in its subdecks too when [children].
+     */
+    static List<KelmaNote> duplicates(KelmaCollection collection, List<KelmaNoteType> types, String first,
+            String deck, boolean children) {
         StringBuilder query = new StringBuilder("(");
         for (KelmaNoteType each : types) {
             if (each.getFields().isEmpty()) {
@@ -140,26 +149,27 @@ final class NoteInput {
             query.append("(\"mid:").append(each.getId()).append("\" \"")
                     .append(escape(each.getFields().get(0))).append(':').append(escape(plain(first))).append("\")");
         }
+        if (query.length() == 1) {
+            return List.of();
+        }
         query.append(')');
-        if (inDeck) {
-            query.append(" \"deck:").append(escape(scopeDeck)).append('"');
+        if (deck != null) {
+            query.append(" \"deck:").append(escape(deck)).append('"');
         }
         List<String> found = collection.searchNotes(query.toString());
         if (found.isEmpty()) {
-            return false;
+            return List.of();
         }
         String wanted = plain(first);
+        List<KelmaNote> repeats = new ArrayList<>();
         for (KelmaNote note : collection.notes(found)) {
             String value = note.getFields().values().stream().findFirst().orElse("");
-            if (!plain(value).equals(wanted)) {
-                continue;
-            }
-            if (!inDeck || children || collection.cards(note.getCardIds()).stream()
-                    .anyMatch(card -> card.getDeck().equalsIgnoreCase(scopeDeck))) {
-                return true;
+            if (plain(value).equals(wanted) && (deck == null || children || collection.cards(note.getCardIds())
+                    .stream().anyMatch(card -> card.getDeck().equalsIgnoreCase(deck)))) {
+                repeats.add(note);
             }
         }
-        return false;
+        return repeats;
     }
 
     /** A field's text as Anki compares first fields: without HTML, trimmed. */

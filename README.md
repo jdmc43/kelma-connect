@@ -6,28 +6,33 @@ computer. It is a Kelma Review desktop plugin, and listens where Anki-Connect do
 
 ## Status
 
-**0.6** answers 103 of the 107 legacy actions 1.0 will have, with Anki-Connect's parameters, results and error words:
+**1.0** answers every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma
+Review (105 actions and 85 methods), with Anki-Connect's parameters, results and errors:
 - everything asbplayer uses;
 - notes: adding one or many (with the duplicate check and audio, video and pictures), checking whether they can
   be added, updating fields and tags, tags across the collection, deleting;
-- cards: information (rendered, with the next intervals), suspending, due checks, intervals, answering,
+- cards: information (rendered, with the next intervals), suspending, flags, due checks, intervals, answering,
   relearning, forgetting, due dates;
-- decks: names and ids, today's counts, moving cards, deleting, and their options groups (Kelma's presets);
-- note types: names, ids, templates, styling, fields on templates; changing templates, styling and fields;
-- review history, cards reviewed each day, and reading and deleting media;
+- decks: names and ids, today's counts, moving cards, renaming, deleting, and their options groups (Kelma's
+  presets);
+- note types: names, ids, templates, styling and fields; adding and removing card templates, and deleting unused
+  note types;
+- review history, cards reviewed each day, statistics, and media;
 - profiles (Kelma's accounts on this device), syncing, and exporting and importing `.apkg` packages;
-- Kelma's screens: Browse and its selection, the Add screen, the deck list and overview, the reviewer's controls
-  (show the answer, answer, undo, replay audio), importing a file, and quitting;
-- the protocol, with `version`, `requestPermission` (Kelma asks you in a dialog), `apiReflect` and `multi`.
+- Kelma's screens: Browse and its selected cards, the Add screen, the deck list and overview, the reviewer's
+  controls, importing a file, and quitting;
+- the legacy protocol at `/` (`version`, `requestPermission`, `apiReflect`, `multi`), and API v1 at `/api/v1`:
+  JSON-RPC 2.0 with named parameters, sessions, cursors, operations, Undo, `api.execute` and `api.describe`.
 
-It needs **Kelma Review 1.0.33 or later** for Mac, Windows or Linux. Where it differs from Anki-Connect is in
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+Those that only make sense inside Anki are dropped: ease factors (Kelma schedules with FSRS only), Anki's raw card
+columns, Check Database, the media folder, field fonts, unused tags, empty cards, the HTML statistics report,
+reloading the collection, changing a note's type, reordering card templates, new-card positions, and inserting
+review history (Kelma works a card's schedule out from its history). [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
+lists each one and where KelmaConnect differs from Anki-Connect.
 
-**1.0** will answer every action of Anki-Connect's legacy API and every method of its API v1 that applies to Kelma
-Review (107 actions and 87 methods), as Anki-Connect's guides describe them. Those that only make sense inside Anki
-are dropped: ease factors (Kelma schedules with FSRS only), Anki's raw card columns, Check Database, the media folder,
-field fonts, unused tags, empty cards, the HTML statistics report, reloading the collection, and changing a note's
-type. [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) tracks each one, starting with the actions asbplayer uses.
+It needs **Kelma Review 1.0.33 or later** for Mac, Windows or Linux. Kelma Review 1.0.34's plugin API adds renaming
+decks, deleting note types, adding and removing card templates, several cards selected in Browse and its sorting,
+reading the Add screen, the learner's study day, and Undo of KelmaConnect's own changes.
 
 ## Install
 
@@ -51,9 +56,10 @@ on after changing them.
 |---|---|---|
 | `webBindAddress` | `127.0.0.1` | The address it listens on |
 | `webBindPort` | `8765` | The port |
-| `apiKey` | `null` | When set, every request but `requestPermission` must send it as `key` |
+| `apiKey` | `null` | When set, every request but `requestPermission` must send it: as `key` (legacy), or as `Authorization: Bearer` (API v1) |
 | `webCorsOriginList` | `["http://localhost"]` | Browser origins allowed; `"*"` allows all |
 | `ignoreOriginList` | `[]` | Origins never asked about |
+| `apiLogPath` | `null` | A file each request and its reply are appended to |
 
 ## Build
 

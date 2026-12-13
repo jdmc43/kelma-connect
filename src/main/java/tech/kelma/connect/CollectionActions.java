@@ -37,7 +37,11 @@ final class CollectionActions {
 
     /** Every action KelmaConnect answers with Kelma's collection, screens and accounts, on [api]. */
     static void registerAll(LegacyApi api, KelmaCollection collection, KelmaScreens screens, KelmaAccounts accounts) {
-        Lookups lookups = new Lookups(collection, new Ids());
+        registerAll(api, new Lookups(collection, new Ids()), screens, accounts);
+    }
+
+    /** The same, numbering things with [lookups]' ids (which API v1 shares). */
+    static void registerAll(LegacyApi api, Lookups lookups, KelmaScreens screens, KelmaAccounts accounts) {
         AccountActions profiles = new AccountActions(lookups, accounts);
         new CollectionActions(lookups, profiles::activeProfile).registerInto(api);
         new NoteActions(lookups).registerInto(api);
