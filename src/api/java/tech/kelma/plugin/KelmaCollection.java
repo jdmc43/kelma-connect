@@ -25,6 +25,9 @@ public interface KelmaCollection {
 
     int reviewedToday();
 
+    /** Kelma Review 1.0.34 and later. */
+    KelmaStudyDay studyDay();
+
     Map<String, Integer> reviewedByDay();
 
     List<KelmaNoteType> noteTypes();
@@ -91,6 +94,12 @@ public interface KelmaCollection {
     KelmaNoteType createNoteType(KelmaNewNoteType noteType);
 
     KelmaNoteType editNoteType(long id, List<KelmaNoteTypeEdit> edits);
+
+    /** Kelma Review 1.0.34 and later. */
+    void deleteNoteType(long id);
+
+    /** Kelma Review 1.0.34 and later: what it undid, or null. */
+    String undo();
 
     String storeMedia(String name, byte[] bytes);
 

@@ -109,7 +109,6 @@ final class V1Api {
         api.unsupported("advanced.cards.update", "Kelma doesn't have Anki's raw card columns.");
         api.unsupported("scheduling.repositionNewCards", "Kelma doesn't give new cards positions to change yet.");
         api.unsupported("advanced.reviews.import", "KelmaConnect doesn't import review history yet.");
-        api.unsupported("noteTypes.deleteUnused", "Kelma Review can't delete note types yet.");
         return api;
     }
 

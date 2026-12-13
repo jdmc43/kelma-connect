@@ -85,8 +85,9 @@ class V1CollectionTest {
         v1.accounts.active = null;
         assertTrue(v1.failure("collection.sync", null).startsWith("authenticationRequired"));
         assertTrue(v1.failure("collection.undo", null).startsWith("invalidState"));
-        v1.screens.reviewer = new KelmaReviewerState("Japanese", hundCard, false, true);
-        assertEquals(Map.of("label", "Undo answer", "changed", true), v1.outcome("collection.undo", null));
+        v1.kelma.undone = "Edit note";
+        assertEquals(Map.of("label", "Undo edit note", "changed", true), v1.outcome("collection.undo", null));
+        assertEquals(2, v1.kelma.undos, "Kelma's Undo for plugins: KelmaConnect's own changes and answers");
     }
 
     @Test
@@ -124,7 +125,8 @@ class V1CollectionTest {
                 v1.result("statistics.getReviewDays", null));
         Map<?, ?> today = v1.map("statistics.getToday", null);
         assertEquals(7, today.get("count"));
-        assertTrue(today.get("nextDayAt").toString().endsWith("Z"));
+        assertEquals("2026-08-10", today.get("day"), "the learner's study day, from their day-start hour");
+        assertEquals(V1Records.timestamp(1_786_417_200_000L), today.get("nextDayAt"));
         v1.kelma.setSuspended(List.of(hundCard), true);
         v1.kelma.history.add(new KelmaReview(1001, hundCard, 3, 4000, 3, 0, "review"));
         Map<?, ?> summary = v1.map("statistics.getSummary", "{\"deck\":{\"name\":\"Japanese\"}}");

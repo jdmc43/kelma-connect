@@ -33,21 +33,26 @@ class V1GuiTest {
     }
 
     @Test
-    void browseOpensSearchesAndSelectsOneCard() throws Exception {
+    void browseOpensSearchesSortsAndSelectsCards() throws Exception {
         assertEquals(Map.of("open", false, "selectedNoteIds", List.of(), "selectedCardIds", List.of()),
                 v1.result("browser.getSelection", null));
         assertTrue(v1.failure("browser.select", "{\"cardIds\":[\"" + hundCard + "\"]}").startsWith("invalidState"));
         Map<?, ?> opened = (Map<?, ?>) v1.outcome("browser.open", "{\"query\":\"deck:Japanese\"}");
         assertEquals(true, opened.get("open"));
         assertEquals(List.of("deck:Japanese"), v1.screens.browsed);
-        v1.screens.selection = hundCard;
-        Map<?, ?> selected = (Map<?, ?>) v1.outcome("browser.select", "{\"noteIds\":[\"" + Ids.of("hund") + "\"]}");
-        assertEquals(List.of(String.valueOf(hundCard)), selected.get("selectedCardIds"));
-        assertEquals(List.of(String.valueOf(Ids.of("hund"))), selected.get("selectedNoteIds"));
-        assertTrue(v1.screens.asked.contains("select " + hundCard));
+        v1.kelma.note("katze", "Katze", "cat", List.of());
+        long katzeCard = v1.kelma.notes.get("katze").getCardIds().get(0);
+        Map<?, ?> selected = (Map<?, ?>) v1.outcome("browser.select", "{\"noteIds\":[\"" + Ids.of("hund") + "\",\""
+                + Ids.of("katze") + "\"]}");
+        assertEquals(List.of(String.valueOf(hundCard), String.valueOf(katzeCard)), selected.get("selectedCardIds"));
+        assertEquals(List.of(String.valueOf(Ids.of("hund")), String.valueOf(Ids.of("katze"))),
+                selected.get("selectedNoteIds"));
+        assertTrue(v1.screens.asked.contains("select [" + hundCard + ", " + katzeCard + "]"));
         assertTrue(v1.error("browser.select", "{\"cardIds\":[],\"noteIds\":[]}").startsWith("invalidParams"));
-        assertTrue(v1.error("browser.open", "{\"sort\":{\"column\":\"noteFld\",\"direction\":\"ascending\"}}")
-                .startsWith("unsupportedCapability"));
+        v1.outcome("browser.open", "{\"sort\":{\"column\":\"cardDue\",\"direction\":\"descending\"}}");
+        assertTrue(v1.screens.asked.contains("sort due descending"));
+        assertTrue(v1.error("browser.open", "{\"sort\":{\"column\":\"cardEase\",\"direction\":\"ascending\"}}")
+                .startsWith("invalidParams: Kelma's Browse sorts by"));
     }
 
     @Test
@@ -65,6 +70,7 @@ class V1GuiTest {
         assertEquals(Map.of("Front", "Maus", "Back", ""), add.get("fields"));
         assertEquals("Default", v1.screens.addScreens.get(0).getDeck());
         String editor = (String) add.get("id");
+        assertEquals("add", editor);
         Map<?, ?> appended = (Map<?, ?>) v1.outcome("editors.updateDraft", "{\"editorId\":\"" + editor + "\","
                 + "\"mode\":\"append\",\"patch\":{\"fields\":{\"Front\":\"!\"},\"tags\":[\"b\",\"a\"]}}");
         assertEquals(Map.of("Front", "Maus!", "Back", ""), appended.get("fields"));
@@ -76,6 +82,11 @@ class V1GuiTest {
         assertTrue(v1.error("editors.updateDraft", "{\"editorId\":\"" + editor + "\",\"patch\":{\"fields\":"
                 + "{\"Extra\":\"x\"}}}").startsWith("invalidParams"), "a bad field leaves the draft alone");
         assertTrue(v1.error("editors.updateDraft", "{\"editorId\":\"add-9\",\"patch\":{}}").startsWith("notFound"));
+        v1.screens.draft = new tech.kelma.plugin.KelmaNewNote("Japanese", 1L, Map.of("Front", "typed"), List.of());
+        Map<?, ?> typed = (Map<?, ?>) v1.outcome("editors.openAdd", null);
+        assertEquals(Map.of("Front", "typed", "Back", ""), typed.get("fields"), "what the learner typed shows");
+        v1.screens.screen = "decks";
+        assertTrue(v1.error("editors.updateDraft", "{\"editorId\":\"add\",\"patch\":{}}").startsWith("notFound"));
     }
 
     @Test

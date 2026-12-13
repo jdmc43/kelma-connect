@@ -2,7 +2,9 @@ package tech.kelma.connect;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import tech.kelma.plugin.KelmaNewNote;
 import tech.kelma.plugin.KelmaReviewerState;
 import tech.kelma.plugin.KelmaScreens;
@@ -26,6 +28,7 @@ final class FakeScreens implements KelmaScreens {
     public void add(KelmaNewNote note) {
         addScreens.add(note);
         screen = "add";
+        draft = note;
     }
 
     @Override
@@ -40,8 +43,40 @@ final class FakeScreens implements KelmaScreens {
 
     @Override
     public boolean selectInBrowse(long cardId) {
-        asked.add("select " + cardId);
+        return selectInBrowse(List.of(cardId));
+    }
+
+    final List<Long> selected = new ArrayList<>();
+
+    @Override
+    public List<Long> browseSelectedCards() {
+        return "browse".equals(screen) ? List.copyOf(selected) : List.of();
+    }
+
+    @Override
+    public boolean selectInBrowse(List<Long> cardIds) {
+        asked.add("select " + cardIds);
+        if (!"browse".equals(screen)) {
+            return false;
+        }
+        selected.clear();
+        selected.addAll(cardIds);
+        selection = cardIds.isEmpty() ? null : cardIds.get(0);
+        return true;
+    }
+
+    @Override
+    public boolean sortBrowse(String column, boolean ascending) {
+        asked.add("sort " + column + (ascending ? " ascending" : " descending"));
         return "browse".equals(screen);
+    }
+
+    /** The Add screen's note as it stands, while it shows. */
+    KelmaNewNote draft;
+
+    @Override
+    public KelmaNewNote addDraft() {
+        return "add".equals(screen) ? draft : null;
     }
 
     @Override
@@ -50,6 +85,20 @@ final class FakeScreens implements KelmaScreens {
             return false;
         }
         asked.add((append ? "append " : "fill ") + note.getFields());
+        Map<String, String> fields = new LinkedHashMap<>(draft == null ? Map.of() : draft.getFields());
+        note.getFields().forEach((name, value) ->
+                fields.merge(name, value, (old, added) -> append ? old + added : added));
+        List<String> tags = new ArrayList<>(draft == null ? List.of() : draft.getTags());
+        if (!append) {
+            tags = note.getTags().isEmpty() ? tags : new ArrayList<>(note.getTags());
+        } else {
+            for (String tag : note.getTags()) {
+                if (!tags.contains(tag)) {
+                    tags.add(tag);
+                }
+            }
+        }
+        draft = new KelmaNewNote(note.getDeck(), note.getNoteTypeId(), fields, tags);
         return true;
     }
 

@@ -107,12 +107,20 @@ class V1NoteTypesTest {
     }
 
     @Test
-    void textIsReplaced() throws Exception {
+    void textIsReplacedAndUnusedTypesDeleted() throws Exception {
         v1.map("noteTypes.create", VOCAB + "}");
         assertEquals(1L, ((Number) v1.map("noteTypes.replaceText", "{\"find\":\"{{Word}}\",\"replace\":"
                 + "\"{{text:Word}}\",\"allNoteTypes\":true,\"targets\":[\"question\"]}").get("changedCount"))
                 .longValue());
         assertEquals("{{text:Word}}", v1.kelma.noteTypes.get(1).getTemplates().get(0).getFront());
         assertTrue(v1.error("noteTypes.replaceText", "{\"find\":\"a\",\"replace\":\"b\"}").startsWith("invalidParams"));
+        v1.kelma.note("hund", "Hund", "dog", List.of());
+        v1.kelma.search = query -> query.equals("\"mid:1\"") ? List.of("hund") : List.of();
+        List<?> items = (List<?>) v1.map("noteTypes.deleteUnused", "{\"noteTypes\":[{\"name\":\"Basic\"},"
+                + "{\"name\":\"Vocab\"}]}").get("items");
+        assertEquals("conflict", ((Map<?, ?>) ((Map<?, ?>) ((Map<?, ?>) items.get(0)).get("error")).get("data"))
+                .get("type"));
+        assertEquals(Map.of("changed", true), ((Map<?, ?>) items.get(1)).get("result"));
+        assertEquals(1, v1.kelma.noteTypes.size());
     }
 }
