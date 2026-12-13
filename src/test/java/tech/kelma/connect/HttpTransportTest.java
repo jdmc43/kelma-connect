@@ -75,7 +75,10 @@ class HttpTransportTest {
         assertTrue(preflight.headers().firstValue("Access-Control-Allow-Headers").orElse("").contains("Content-Type"));
 
         HttpResponse<String> refused = send("POST", "{\"action\":\"version\",\"version\":6}", extension);
-        assertEquals(403, refused.statusCode());
+        assertEquals(200, refused.statusCode());
+        assertEquals("{\"result\": null, \"error\": \"Kelma Review is asking whether chrome-extension://asbplayer "
+                + "may use KelmaConnect. Choose Allow there, then try again.\"}", refused.body(),
+                "the app can read and show the refusal");
         assertEquals(extension, refused.headers().firstValue("Access-Control-Allow-Origin").orElse(null),
                 "the browser may read the refusal");
         assertEquals("{\"result\": {\"permission\": \"denied\"}, \"error\": null}",
@@ -86,6 +89,25 @@ class HttpTransportTest {
                 + "\"error\": null}",
                 send("POST", "{\"action\":\"requestPermission\",\"version\":6}", extension).body());
         assertEquals(VERSION_6, send("POST", VERSION_REQUEST, extension).body());
+    }
+
+    @Test
+    void anAppThatJustCallsIsToldToAllowItAndKelmaAsksAtOnce() throws Exception {
+        String extension = "chrome-extension://asbplayer";
+        answer.set(Origins.ALLOW);
+        assertTrue(send("POST", VERSION_REQUEST, extension).body().contains("Choose Allow there, then try again"));
+        for (int i = 0; i < 100 && !origins.allows(extension); i++) {
+            Thread.sleep(20);
+        }
+        assertEquals(VERSION_6, send("POST", VERSION_REQUEST, extension).body(), "allowed once the learner said so");
+
+        String never = "https://never.example";
+        answer.set(Origins.NEVER);
+        send("POST", VERSION_REQUEST, never);
+        for (int i = 0; i < 100 && !send("POST", VERSION_REQUEST, never).body().contains("you chose Never"); i++) {
+            Thread.sleep(20);
+        }
+        assertTrue(send("POST", VERSION_REQUEST, never).body().contains("you chose Never"));
     }
 
     @Test

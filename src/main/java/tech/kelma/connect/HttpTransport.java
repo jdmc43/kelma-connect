@@ -16,8 +16,9 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The HTTP side, as Anki-Connect clients expect it: the legacy API at {@code /} by POST (or GET with a JSON body),
- * CORS for browser clients, and a preflight any origin may make. A browser origin that isn't allowed gets 403 for
- * everything but asking permission. Legacy bodies may be 128 MiB, room for a 64 MiB media file in base64.
+ * CORS for browser clients, and a preflight any origin may make. A browser origin that isn't allowed is answered with
+ * Anki-Connect's error reply saying to allow it in Kelma Review (which asks at once), so the app can show it. Legacy
+ * bodies may be 128 MiB, room for a 64 MiB media file in base64.
  */
 final class HttpTransport implements AutoCloseable {
     static final int MAX_LEGACY_BODY = 128 << 20;
@@ -100,7 +101,8 @@ final class HttpTransport implements AutoCloseable {
                 return;
             }
             if (!origins.allows(origin) && !asksPermission(request)) {
-                exchange.sendResponseHeaders(403, -1);
+                // A reply the app can read: an empty refusal showed up in asbplayer as a JSON parse error.
+                send(exchange, 200, LegacyApi.envelope(null, origins.refuse(origin)));
                 return;
             }
             send(exchange, 200, legacy.reply(request, origin));
