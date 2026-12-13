@@ -439,6 +439,10 @@ final class FakeKelma implements KelmaCollection {
                 fields.add(move.getPosition(), fields.remove(field(fields, move.getName())));
             } else if (edit instanceof KelmaNoteTypeEdit.DeleteField delete) {
                 fields.remove(field(fields, delete.getName()));
+            } else if (edit instanceof KelmaNoteTypeEdit.AddTemplate add) {
+                templates.add(new KelmaTemplate(add.getName(), add.getFront(), add.getBack()));
+            } else if (edit instanceof KelmaNoteTypeEdit.DeleteTemplate delete) {
+                templates.remove(delete.getIndex());
             }
         }
         KelmaNoteType edited = new KelmaNoteType(id, name, type.getCloze(), fields, templates, css);

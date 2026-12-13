@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.List;
+import tech.kelma.plugin.KelmaTemplate;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -131,6 +132,17 @@ class DeckAndModelActionsTest {
         assertEquals("Recall", kelma.noteTypes().get(0).getTemplates().get(0).getName());
         assertEquals("template was not found: Card 1", reply("modelTemplateRename",
                 "{\"modelName\":\"Basic\",\"oldTemplateName\":\"Card 1\",\"newTemplateName\":\"X\"}").get("error"));
+
+        result("modelTemplateAdd", "{\"modelName\":\"Basic\",\"template\":{\"Name\":\"Reverse\","
+                + "\"Front\":\"{{Back}}\",\"Back\":\"{{Front}}\"}}");
+        assertEquals(List.of("Recall", "Reverse"), kelma.noteTypes().get(0).getTemplates().stream()
+                .map(KelmaTemplate::getName).toList());
+        assertEquals("Template name already exists: Reverse", reply("modelTemplateAdd", "{\"modelName\":\"Basic\","
+                + "\"template\":{\"Name\":\"Reverse\",\"Front\":\"x\",\"Back\":\"y\"}}").get("error"));
+        result("modelTemplateRemove", "{\"modelName\":\"Basic\",\"templateName\":\"Recall\"}");
+        assertEquals("Reverse", kelma.noteTypes().get(0).getTemplates().get(0).getName());
+        result("modelTemplateAdd", "{\"modelName\":\"Basic\",\"template\":{\"Name\":\"Recall\","
+                + "\"Front\":\"{{Front}}\",\"Back\":\"{{Back}}\"}}");
 
         result("modelFieldAdd", "{\"modelName\":\"Basic\",\"fieldName\":\"Extra\",\"index\":0}");
         result("modelFieldAdd", "{\"modelName\":\"Basic\",\"fieldName\":\"Front\"}");

@@ -107,8 +107,10 @@ final class V1Api {
         api.unsupported("media.getDirectory", "Kelma keeps media in its own storage, not a folder.");
         api.unsupported("statistics.getHtml", "Kelma's statistics are its own; it has no Anki HTML report.");
         api.unsupported("advanced.cards.update", "Kelma doesn't have Anki's raw card columns.");
-        api.unsupported("scheduling.repositionNewCards", "Kelma doesn't give new cards positions to change yet.");
-        api.unsupported("advanced.reviews.import", "KelmaConnect doesn't import review history yet.");
+        api.unsupported("scheduling.repositionNewCards", "Kelma has no new-card positions: new cards come in the order "
+                + "their deck's options set.");
+        api.unsupported("advanced.reviews.import", "Kelma works a card's schedule out from its history, so imported "
+                + "reviews would reschedule it.");
         return api;
     }
 

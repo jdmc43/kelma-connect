@@ -1,9 +1,9 @@
 # Compatibility
 
 KelmaConnect 1.0 answers every action of Anki-Connect's legacy API and every method of its API v1 that applies
-to Kelma Review (107 of 122 legacy actions and 87 of 96 v1 methods), as Anki-Connect's guides describe them
+to Kelma Review (105 of 122 legacy actions and 85 of 96 v1 methods), as Anki-Connect's guides describe them
 ([legacy](https://github.com/FooSoft/anki-connect/blob/master/API_LEGACY.md),
-[v1](https://github.com/FooSoft/anki-connect/blob/master/API_V1.md)). This page tracks the way there.
+[v1](https://github.com/FooSoft/anki-connect/blob/master/API_V1.md)).
 
 **Dropped** actions and methods are those that only make sense inside Anki. A legacy action answers as Anki-Connect
 does for a name it doesn't know (`unsupported action`), and `apiReflect` doesn't list it. An API v1 method answers
@@ -12,7 +12,7 @@ action that stays carries Anki-only fields, such as ease in card information or 
 reply leaves those fields out.
 
 The collection actions use Kelma Review's plugin collection API and Browse's Anki search syntax, both in Kelma Review
-1.0.33. Those not done yet answer `unsupported action` (legacy) or `unsupportedCapability` (v1).
+1.0.33; some need 1.0.34 (below).
 
 Where KelmaConnect differs from Anki-Connect so far:
 - **Numbers:** Kelma names a note by its guid and a deck by its name, so their numbers are derived from those (53
@@ -37,8 +37,9 @@ Where KelmaConnect differs from Anki-Connect so far:
   a new Kelma deck gets.
 - **`getDeckStats`:** counts are today's, as Kelma's deck list shows them.
 - **Note types:** changes go through Kelma's note type editor and its checks; notes' contents move with their
-  fields. Kelma's editor doesn't add, remove or reorder card templates, so `modelTemplateAdd`,
-  `modelTemplateRemove` and `modelTemplateReposition` aren't answered yet.
+  fields. `modelTemplateAdd` adds a card template last and makes its cards; `modelTemplateRemove` deletes the
+  template's cards (both need Kelma Review 1.0.34). A template keeps the number its cards carry when another is
+  removed, so Kelma keeps templates in the order they were added.
 - **`getNumCardsReviewedToday`, `getNumCardsReviewedByDay`:** answers by the learner's study day; Reset Card and
   Set Due Date aren't answers.
 - **Graphical actions** are carried out by Kelma's own screens. Anki's Card Browser is Kelma's Browse; its
@@ -78,7 +79,7 @@ Where API v1 differs from Anki-Connect's (on top of the above):
   `rescheduleFsrs` is accepted; Kelma doesn't reschedule cards when options change.
 - **Note types:** Anki's display settings (field fonts, descriptions, Browse appearance) are accepted and not kept;
   `sortField` must be the first field, LaTeX settings empty, and a template's `deck` null. `noteTypes.editStructure`
-  doesn't add, remove or move card templates yet.
+  adds card templates last and removes them with their cards, and doesn't move them.
 - **Media:** a name holding a different file gets a new name; `collision: "replace"` works only before the file
   has synced.
 - **Browser, editors and reviewer:** Browse selects several cards with ⌘/Ctrl- and Shift-click, and sorts by its
@@ -90,9 +91,9 @@ Where API v1 differs from Anki-Connect's (on top of the above):
   suspending, burying, deck renames and options, note type edits that don't move fields) and the answers given since
   it started, in the reviewer or through the API. Deletions, imports, presets, resets and due dates can't be undone,
   and end what Undo reaches.
-- **With Kelma Review 1.0.33** (before these were in its plugin API): renaming decks and deleting note types answer
-  `unsupportedCapability`; Browse tells only the card it shows and can't be sorted; the Add editor can't be read or
-  updated; and Undo is the reviewer's, for the last answer.
+- **With Kelma Review 1.0.33** (before these were in its plugin API): renaming decks, deleting note types and adding or
+  removing card templates answer `unsupportedCapability`; Browse tells only the card it shows and can't be sorted; the
+  Add editor can't be read or updated; and Undo is the reviewer's, for the last answer.
 - **Notifications** (requests without an `id`) run nothing: only reads may, and their replies would be dropped.
 
 **Used by asbplayer** marks the actions asbplayer calls, so they come first.
@@ -202,9 +203,9 @@ Where API v1 differs from Anki-Connect's (on top of the above):
 | Model | `updateModelStyling` | Yes |  |
 | Model | `findAndReplaceInModels` | Yes |  |
 | Model | `modelTemplateRename` | Yes |  |
-| Model | `modelTemplateReposition` | Not yet | Kelma's note type editor doesn't add, remove or reorder card templates |
-| Model | `modelTemplateAdd` | Not yet | Kelma's note type editor doesn't add, remove or reorder card templates |
-| Model | `modelTemplateRemove` | Not yet | Kelma's note type editor doesn't add, remove or reorder card templates |
+| Model | `modelTemplateReposition` | Dropped: Kelma keeps card templates in the order they were added |  |
+| Model | `modelTemplateAdd` | Yes, with Kelma Review 1.0.34 | Last; makes its cards |
+| Model | `modelTemplateRemove` | Yes, with Kelma Review 1.0.34 | Deletes its cards |
 | Model | `modelFieldRename` | Yes |  |
 | Model | `modelFieldReposition` | Yes |  |
 | Model | `modelFieldAdd` | Yes |  |
@@ -241,9 +242,9 @@ Where API v1 differs from Anki-Connect's (on top of the above):
 | Statistic | `cardReviews` | Yes |  |
 | Statistic | `getReviewsOfCards` | Yes |  |
 | Statistic | `getLatestReviewID` | Yes |  |
-| Statistic | `insertReviews` | Needs the collection |  |
+| Statistic | `insertReviews` | Dropped: Kelma works a card's schedule out from its history, so inserted reviews would reschedule it |  |
 
-103 of 107 legacy actions; 15 dropped.
+105 of 105 legacy actions; 17 dropped.
 
 ## API v1 methods
 
@@ -290,7 +291,7 @@ Where API v1 differs from Anki-Connect's (on top of the above):
 | Scheduling | `scheduling.getDue` | Yes |
 | Scheduling | `scheduling.answer` | Yes |
 | Scheduling | `scheduling.answerMany` | Yes |
-| Scheduling | `scheduling.repositionNewCards` | Not yet |
+| Scheduling | `scheduling.repositionNewCards` | Dropped: Kelma has no new-card positions; new cards come in the order their deck's options set |
 | Scheduling | `scheduling.reset` | Yes |
 | Scheduling | `scheduling.setDueDate` | Yes |
 | Decks | `decks.list` | Yes |
@@ -309,7 +310,7 @@ Where API v1 differs from Anki-Connect's (on top of the above):
 | Note types | `noteTypes.get` | Yes |
 | Note types | `noteTypes.create` | Yes |
 | Note types | `noteTypes.update` | Yes |
-| Note types | `noteTypes.editStructure` | Yes, but not adding, removing or moving card templates yet |
+| Note types | `noteTypes.editStructure` | Yes; card templates are added last and not moved |
 | Note types | `noteTypes.getTemplateUsage` | Yes |
 | Note types | `noteTypes.replaceText` | Yes |
 | Note types | `noteTypes.deleteUnused` | Yes |
@@ -342,8 +343,8 @@ Where API v1 differs from Anki-Connect's (on top of the above):
 | Application | `application.importFile` | Yes |
 | Application | `application.exit` | Yes |
 | Advanced writes | `advanced.cards.update` | Dropped: writes Anki's raw card columns, which Kelma doesn't have |
-| Advanced writes | `advanced.reviews.import` | Not yet |
+| Advanced writes | `advanced.reviews.import` | Dropped: Kelma works a card's schedule out from its history, so imported reviews would reschedule it |
 | Operation tracking | `operations.get` | Yes |
 | Operation tracking | `operations.cancel` | Yes |
 
-85 of 87 v1 methods; 9 dropped.
+85 of 85 v1 methods; 11 dropped.
