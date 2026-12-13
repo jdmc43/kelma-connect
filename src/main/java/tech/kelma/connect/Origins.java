@@ -9,9 +9,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Which browser origins may use KelmaConnect. A request without an {@code Origin} header comes from a program on
- * this computer, not a web page, and is allowed. A page or extension that isn't allowed asks with
- * {@code requestPermission}, and the learner answers in Kelma's dialog: Allow (kept in {@code webCorsOriginList}),
- * Not now, or Never (kept in {@code ignoreOriginList}, so it isn't asked again).
+ * this computer, not a web page, and is allowed. For a page or extension that isn't allowed, the learner answers in
+ * Kelma's dialog: Allow (kept in {@code webCorsOriginList}), Not now, or Never (kept in {@code ignoreOriginList}, so
+ * it isn't asked again). Apps that ask with {@code requestPermission} (Yomitan) wait for the answer; apps that just
+ * call (asbplayer) are told to answer in Kelma Review and try again, and the dialog opens at once.
  */
 final class Origins {
     static final String ALLOW = "Allow";
@@ -67,6 +68,26 @@ final class Origins {
             asking.remove(origin);
         }
         return allowed;
+    }
+
+    /**
+     * A call from [origin], which isn't allowed: opens Kelma's dialog (unless it is open, or the learner said Never)
+     * without waiting for it, and says what to do, for the app to show.
+     */
+    String refuse(String origin) {
+        synchronized (this) {
+            if (settings.ignoreOriginList.contains(origin)) {
+                return "Kelma Review doesn't let " + origin + " use KelmaConnect (you chose Never). Remove it from "
+                        + "ignoreOriginList in ~/.kelma-connect/config.json to be asked again.";
+            }
+        }
+        if (!asking.containsKey(origin)) {
+            Thread asker = new Thread(() -> ask(origin), "kelma-connect-ask");
+            asker.setDaemon(true);
+            asker.start();
+        }
+        return "Kelma Review is asking whether " + origin + " may use KelmaConnect. Choose Allow there, then try "
+                + "again.";
     }
 
     private synchronized void remember(String origin, boolean allowed) {
