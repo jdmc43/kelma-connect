@@ -478,4 +478,43 @@ final class FakeKelma implements KelmaCollection {
         imported.add(filename + ": " + new String(bytes, StandardCharsets.UTF_8));
         return new KelmaImported(1, 1, 0, 0, List.of());
     }
+
+    // Words, as Kelma Review keeps them: marks and links recorded here; a link's note's cards come with it.
+    final List<tech.kelma.plugin.KelmaWordOperation> wordOperations = new ArrayList<>();
+
+    @Override
+    public List<String> wordLanguages() {
+        return wordOperations.stream().map(tech.kelma.plugin.KelmaWordOperation::getLanguage).distinct().toList();
+    }
+
+    @Override
+    public tech.kelma.plugin.KelmaWords words(String language) {
+        List<tech.kelma.plugin.KelmaWordMark> marks = new ArrayList<>();
+        List<tech.kelma.plugin.KelmaWordLink> links = new ArrayList<>();
+        List<tech.kelma.plugin.KelmaWordCard> linkedCards = new ArrayList<>();
+        for (tech.kelma.plugin.KelmaWordOperation op : wordOperations) {
+            if (!op.getLanguage().equals(language)) continue;
+            if (op.getOp().equals("mark")) marks.add(new tech.kelma.plugin.KelmaWordMark(op.getLemma(), op.getState(), op.getAtMillis()));
+            if (op.getOp().equals("link")) {
+                links.add(new tech.kelma.plugin.KelmaWordLink(op.getLemma(), op.getNoteGuid(), op.getHow(), op.getAtMillis()));
+                for (KelmaCardInfo card : cards.values()) {
+                    if (card.getNoteGuid().equals(op.getNoteGuid())) {
+                        linkedCards.add(new tech.kelma.plugin.KelmaWordCard(card.getNoteGuid(), card.getId(), card.getTemplate(), card.getPhase(), 3L, card.getSuspended(), 0L));
+                    }
+                }
+            }
+        }
+        return new tech.kelma.plugin.KelmaWords(language, marks, links, List.of(), List.of(), List.of(), linkedCards);
+    }
+
+    @Override
+    public List<tech.kelma.plugin.KelmaWordResult> wordOperations(List<tech.kelma.plugin.KelmaWordOperation> operations) {
+        List<tech.kelma.plugin.KelmaWordResult> results = new ArrayList<>();
+        for (tech.kelma.plugin.KelmaWordOperation op : operations) {
+            boolean known = List.of("mark", "unmark", "link", "unlink", "setMeaning").contains(op.getOp());
+            if (known) wordOperations.add(op);
+            results.add(new tech.kelma.plugin.KelmaWordResult(op.getId(), known, known ? "" : "unknown op " + op.getOp()));
+        }
+        return results;
+    }
 }
