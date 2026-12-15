@@ -51,6 +51,7 @@ final class CollectionActions {
         new DeckConfigActions(lookups).registerInto(api);
         new ModelEditActions(lookups).registerInto(api);
         new GuiActions(lookups, screens).registerInto(api);
+        new WordActions(lookups).registerInto(api);
         profiles.registerInto(api);
     }
 

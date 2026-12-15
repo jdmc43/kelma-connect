@@ -106,4 +106,13 @@ public interface KelmaCollection {
     void deleteMedia(String name);
 
     KelmaImported importFile(String filename, byte[] bytes);
+
+    /** The languages the learner has words in (lexicon codes). Kelma Review 1.0.35 and later. */
+    java.util.List<String> wordLanguages();
+
+    /** A language's words, as Words keeps them. Kelma Review 1.0.35 and later. */
+    KelmaWords words(String language);
+
+    /** Records word operations (sent to KelmaSync at the next sync). Kelma Review 1.0.35 and later. */
+    java.util.List<KelmaWordResult> wordOperations(java.util.List<KelmaWordOperation> operations);
 }

@@ -24,6 +24,13 @@ Review (105 actions and 85 methods), with Anki-Connect's parameters, results and
 - the legacy protocol at `/` (`version`, `requestPermission`, `apiReflect`, `multi`), and API v1 at `/api/v1`:
   JSON-RPC 2.0 with named parameters, sessions, cursors, operations, Undo, `api.execute` and `api.describe`.
 
+**Kelma's words** (1.1, with Kelma Review 1.0.35 or later): three actions of Kelma's own, so the Kelma Language
+Learning Extension shows and changes the same words as Kelma Review's Words view (and KelmaSync): `kelmaWordLanguages`;
+`kelmaWords` `{language}`, the learner's marks, links, corrections, own words, meanings and the linked notes' cards in
+KelmaSync's shape, notes numbered as every other action numbers them; and `kelmaWordOperations` `{operations}`,
+KelmaSync's word operations (mark, link, corrections, own words, meanings), recorded at once and synced with Kelma
+Review's next sync.
+
 Those that only make sense inside Anki are dropped: ease factors (Kelma schedules with FSRS only), Anki's raw card
 columns, Check Database, the media folder, field fonts, unused tags, empty cards, the HTML statistics report,
 reloading the collection, changing a note's type, reordering card templates, new-card positions, and inserting
